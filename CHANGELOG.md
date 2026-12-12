@@ -1,3 +1,8 @@
+# [v0.95.0](https://github.com/135yshr/whisker/compare/v0.94.0...v0.95.0) (2026-12-12)
+
+## ✨ New Features
+- [`5c07fc2`](https://github.com/135yshr/whisker/commit/5c07fc2)  feat: Rune, a type of its own for a character, and Go&#x27;s rune crosses as a Rune (#152) (Issues: [`#152`](https://github.com/135yshr/whisker/issues/152) [`#117`](https://github.com/135yshr/whisker/issues/117))
+
 # [v0.94.0](https://github.com/135yshr/whisker/compare/v0.93.0...v0.94.0) (2026-12-12)
 
 ## ✨ New Features
