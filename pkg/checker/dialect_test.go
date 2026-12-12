@@ -45,7 +45,7 @@ func TestWhiskerHasExactlyFiveConversionsAndSpellsThemCamelCase(t *testing.T) {
 		"to_float":  "undefined variable to_float; use toFloat",
 		"to_int":    "to_int is not part of Whisker: parseInt(s) reads text, truncate(x) drops the fraction of a Float",
 		"to_bytes":  "to_bytes is not part of Whisker: write toBytes(s)",
-		"to_runes":  "to_runes is not part of Whisker",
+		"to_runes":  "to_runes is not part of Whisker: write toRunes(s)",
 		"int":       "int(v) is gone: write parseInt(s) to read text",
 		"float":     "float(v) is gone: write parseFloat(s) to read text",
 		"string":    "string(v) is gone: write toString(v)",

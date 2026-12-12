@@ -542,6 +542,8 @@ func keep(v Value, from any) {
 		n.from = from
 	case *UInt:
 		n.from = from
+	case *Rune:
+		n.from = from
 	case *Float:
 		n.from = from
 	case *String:
@@ -789,6 +791,10 @@ func toGo(v Value, t reflect.Type) (reflect.Value, error) {
 		if n, ok := v.(*Int); ok {
 			return wholeNumber(n.Val, t)
 		}
+		// A Rune is what Go's rune is here, and Go's rune is an int32.
+		if r, ok := v.(*Rune); ok && t.Kind() == reflect.Int32 {
+			return reflect.ValueOf(int32(r.Val)).Convert(t), nil
+		}
 		return reflect.Value{}, fmt.Errorf("cannot read a %s as a %s", v.Type(), t)
 	case reflect.Uint, reflect.Uint64, reflect.Uintptr:
 		// A UInt and nothing else: an Int does not go where a UInt is asked for.
@@ -934,6 +940,8 @@ func toAny(v Value) (any, error) {
 	case *Int:
 		return n.Val, nil
 	case *UInt:
+		return n.Val, nil
+	case *Rune:
 		return n.Val, nil
 	case *Float:
 		return n.Val, nil

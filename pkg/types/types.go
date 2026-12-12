@@ -27,6 +27,13 @@ type UIntType struct{}
 func (UIntType) String() string     { return "uint" }
 func (UIntType) Equals(t Type) bool { _, ok := Peel(t).(UIntType); return ok }
 
+// RuneType represents the rune type: a Unicode code point, 0 up to 0x10FFFF
+// and never a surrogate. It never mixes with int.
+type RuneType struct{}
+
+func (RuneType) String() string     { return "rune" }
+func (RuneType) Equals(t Type) bool { _, ok := Peel(t).(RuneType); return ok }
+
 // StringType represents the string type.
 type StringType struct{}
 
@@ -339,6 +346,8 @@ func Spell(t Type) string {
 		return "Float"
 	case UIntType:
 		return "UInt"
+	case RuneType:
+		return "Rune"
 	case StringType:
 		return "String"
 	case BoolType:

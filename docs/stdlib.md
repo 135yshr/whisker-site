@@ -120,6 +120,8 @@ whether `1` comes before `"a"`, so `sort` refuses it, as a defect, rather than i
 |----------|---------|
 | `upper(s)` / `lower(s)` | Change case |
 | `toBytes(s)` | The bytes of `s` as a `List[Int]`, each 0 to 255, in order; "é" is two of them. A string that is not valid UTF-8 is not changed: its bytes are what they are |
+| `toRunes(s)` | The code points of `s` as a `List[Rune]`, in order; "é" is one of them. Read as Go's `[]rune(s)` reads: a byte that is not valid UTF-8 is `U+FFFD` and takes one byte |
+| `runesToString(cs)` | The `String` that is the runes of a `List[Rune]` as UTF-8 |
 | `trim(s)` | Strip leading and trailing whitespace |
 | `replace(s, old, new)` | Replace every `old` with `new`; an empty `old` is a defect |
 | `pad(s, width)` | Pad with spaces to `width` characters: on the right, or on the left when `width` is negative; a longer string is not cut |
@@ -164,11 +166,15 @@ The core has exactly seven conversions:
 | `truncate(x)` | An `Int` from a `Float`, dropping the fraction toward zero |
 | `toUInt(n)` | `Option[UInt]` from an `Int`: `None` when `n` is negative |
 | `toInt(u)` | `Option[Int]` from a `UInt`: `None` when `u` is more than the largest `Int`, 9223372036854775807 |
+| `runeToInt(c)` | The value of a `Rune` as an `Int`: the code point, or for a Go rune that is not one, the `int32` as it was |
+| `intToRune(n)` | `Option[Rune]` from an `Int`: `None` when `n` is not a code point (negative, a surrogate, or above 0x10FFFF) |
 
-`int(v)`, `float(v)`, `string(v)`, `int(true)`, `toRunes` and `round`
+`int(v)`, `float(v)`, `string(v)`, `int(true)` and `round`
 are not in Whisker, and each is a compile error that names what to write. A
-finer conversion goes through a Go package in effect code (`utf8`, `math`,
-`strconv`). Text that is not a number is `None`: pass it on with `?` (`parseInt(s) ? fn() { reason }`
+finer conversion goes through a Go package in effect code (`math`,
+`strconv`). A `Rune` is not an `Int`: it crosses with `runeToInt` and
+`intToRune`, and `toRunes` and `runesToString` cross between a `String` and a
+`List[Rune]`. Text that is not a number is `None`: pass it on with `?` (`parseInt(s) ? fn() { reason }`
 in a function that returns a `Result`, `parseInt(s)?` in one that returns an `Option`)
 or turn it into a value with `unwrapOr` or `match`. Everything a program takes
 from outside, the environment, a file, an HTTP body, arrives as text, so this
@@ -421,7 +427,7 @@ The rules:
 ### Properties
 
 A `prop` function runs on 100 generated inputs, and an assertion that fails, an
-unhandled `?` or a defect fails it. Every parameter needs a type annotation (`Int`, `UInt`, `Float`, `Bool`, `String`
+unhandled `?` or a defect fails it. Every parameter needs a type annotation (`Int`, `UInt`, `Rune`, `Float`, `Bool`, `String`
 or `list`) and there must be at least one. A failing input is shrunk, and the
 report shows the shrunk input, the original and the seed:
 
@@ -443,7 +449,7 @@ parameter or a name the body binds at its top level. The specification's
 
 Written as a statement directly in the body of a `fuzz` function, `seed(...)`
 adds one input to the corpus `whisker test -fuzz` starts from; its arguments
-must be literals (an int, a `UInt` such as `7u`, a float, string or bool, an `Int` or a float optionally negative, never a `UInt`),
+must be literals (an int, a `UInt` such as `7u`, a rune such as `'a'`, a float, string or bool, an `Int` or a float optionally negative, never a `UInt`),
 passed to the parameters in order. In a `prop` function it adds one example,
 run first and not counted, and its arguments may be any expression. A `seed`
 nested in a block or used inside an expression is not collected, and anywhere
@@ -492,7 +498,11 @@ wrongly, with the wrong number or kind of arguments, or a method the value does
 not have, is a compile error rather than a defect (see
 [Types](spec.md#importing-a-go-package) in the specification). A Go `uint`,
 `uint64` or `uintptr` is a `UInt`: `strconv.formatUint(255u, 16)`, and a parameter of
-that type takes a `UInt` and nothing else. Where a package's types cannot be read,
+that type takes a `UInt` and nothing else. Go's `rune` is a `Rune`:
+`unicode.isUpper('A')`, and `unicode.toUpper('a')` answers a `Rune`. An `Int`
+does not go where Go wants a rune, so write `intToRune(n)` and match the
+`Option`; a rune from Go is taken as an `Int` with `runeToInt(c)`. A typed
+`int32` stays an `Int`. Where a package's types cannot be read,
 the call is checked when the program runs.
 
 ### Files, HTTP and JSON

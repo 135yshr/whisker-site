@@ -24,7 +24,12 @@ func convertType(t types.Type, word int) (typ Type, why string) {
 			return Type{Kind: Int, Bits: 8, Signed: true, Go: spell}, ""
 		case types.Int16:
 			return Type{Kind: Int, Bits: 16, Signed: true, Go: spell}, ""
-		case types.Int32, types.UntypedRune:
+		case types.UntypedRune:
+			return Type{}, "a rune is not read yet"
+		case types.Int32:
+			if u.Name() == "rune" {
+				return Type{}, "a rune is not read yet"
+			}
 			return Type{Kind: Int, Bits: 32, Signed: true, Go: spell}, ""
 		case types.Uint8:
 			return Type{Kind: Int, Bits: 8, Go: spell}, ""

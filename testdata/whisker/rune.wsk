@@ -1,0 +1,40 @@
+// Rune: one Unicode code point, written between single quotes.
+fn isLower(c Rune) Bool {
+  c >= 'a' && c <= 'z'
+}
+
+fn kind(c Rune) String {
+  match c {
+    'a' => "the first"
+    'b'..'z' => "lower"
+    'A'..'Z' => "upper"
+    '\n' => "newline"
+    _ => "other"
+  }
+}
+
+fn shift(c Rune, n Int) Option[Rune] {
+  intToRune(runeToInt(c) + n)
+}
+
+untyped := fn(a, b) { a < b }
+
+print('a', 'あ', '\u{1F600}', '\'')
+print([ 'a', 'b' ], toString('c'))
+print(isLower('q'), isLower('Q'), 'a' == 'a', 'a' != 'b', 'a' < 'b', 'b' <= 'a')
+print(untyped('x', 'y'))
+print(kind('a'), kind('m'), kind('M'), kind('\n'), kind('7'))
+print(toRunes("aあ😀"))
+print(len(toRunes("héllo")), len(toBytes("héllo")))
+print(runeToInt('a'), runeToInt('あ'), runeToInt('\u{10FFFF}'))
+print(intToRune(97), intToRune(-1), intToRune(55296), intToRune(57344), intToRune(1114112))
+print(runesToString([ 'w', 'h', 'i', 's', 'k', 'e', 'r' ]))
+print(runesToString(toRunes("round trip: 世界")))
+print(sort(toRunes("rune")))
+print(map(toRunes("abc"), fn(c) { runeToInt(c) }))
+print(shift('a', 1), shift('a', -98))
+answer := match shift('y', 1) {
+  Some(c) => toString(c)
+  None => "none"
+}
+print(answer)

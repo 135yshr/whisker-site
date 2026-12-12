@@ -24,12 +24,13 @@ syn match whiskerContract '^\s*\zs\%(requires\|ensures\)\>'
 
 " Predeclared identifiers. The words are those of pkg/dialect/whisker.go
 syn keyword whiskerBoolean true false
-syn keyword whiskerType Int UInt Float Bool String Unit Dynamic Decoder List Dict Option Result
+syn keyword whiskerType Int UInt Rune Float Bool String Unit Dynamic Decoder List Dict Option Result
 syn keyword whiskerConstructor Some None Ok Err
 syn keyword whiskerBuiltin print map filter fold flatMap each range exit
 syn keyword whiskerBuiltin indexOf split join slice keys get find partition unwrapOr
 syn keyword whiskerBuiltin assert assertEq assertNot assertViolates
 syn keyword whiskerBuiltin parseInt parseFloat toString toFloat truncate toUInt toInt
+syn keyword whiskerBuiltin toBytes toRunes runeToInt intToRune runesToString
 syn keyword whiskerBuiltin asInt asFloat asString asBool asList asDict field optionalField
 syn keyword whiskerBuiltin decode decodeMap decodeMap2 decodeMap3 decodeMap4 decodeMap5
 syn keyword whiskerBuiltin decodeMap6 decodeMap7 decodeMap8 decodeAndThen decodeSucceed
@@ -42,6 +43,8 @@ syn match whiskerNumber '\<\d\+u\?\>'
 syn match whiskerFloat '\<\d\+\.\d\+\>'
 syn match whiskerEscape '\\["\\ntr]' contained
 syn region whiskerString start='"' skip='\\.' end='"' oneline contains=whiskerEscape
+" A rune: one character, or an escape (\n \t \r \\ \' or \u{hex})
+syn match whiskerChar "'\%(\\[ntr\\']\|\\u{\x\+}\|[^\\']\)'"
 
 " Operators
 syn match whiskerOperator ':=\|==\|!=\|<=\|>=\|&&\|||\||>\|>>\|<<\|=>\|\.\.\|?'
@@ -65,6 +68,7 @@ hi def link whiskerFuncCall Function
 hi def link whiskerNumber Number
 hi def link whiskerFloat Float
 hi def link whiskerString String
+hi def link whiskerChar Character
 hi def link whiskerEscape SpecialChar
 hi def link whiskerOperator Operator
 hi def link whiskerComment Comment

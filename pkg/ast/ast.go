@@ -65,6 +65,18 @@ func (n *UIntLit) Pos() token.Position { return n.Token.Pos }
 func (n *UIntLit) nodeTag()            {}
 func (n *UIntLit) exprTag()            {}
 
+// RuneLit represents a rune literal ('a'): one Unicode code point.
+type RuneLit struct {
+	// Token is the source token; its literal is the text between the quotes.
+	Token token.Token
+	// Value is the code point, never a surrogate.
+	Value rune
+}
+
+func (n *RuneLit) Pos() token.Position { return n.Token.Pos }
+func (n *RuneLit) nodeTag()            {}
+func (n *RuneLit) exprTag()            {}
+
 // FloatLit represents a floating-point literal.
 type FloatLit struct {
 	// Token is the source token.

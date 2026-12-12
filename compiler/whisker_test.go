@@ -76,7 +76,7 @@ func TestWhiskerPropAndFuzzMessagesUseWhiskerTypes(t *testing.T) {
 			t.Errorf("message names the retired word %q: %v", bad, err)
 		}
 	}
-	if !strings.Contains(err.Error(), "Int, UInt, Float, String, Bool or List") {
+	if !strings.Contains(err.Error(), "Int, UInt, Rune, Float, String, Bool or List") {
 		t.Errorf("message does not list Whisker's types: %v", err)
 	}
 }

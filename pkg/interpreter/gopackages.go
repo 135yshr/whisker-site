@@ -24,6 +24,10 @@ func (interp *Interpreter) importPackage(s *ast.FetchStmt) {
 					interp.goImports = make(map[string]map[string]reflect.Value)
 				}
 				interp.goImports[name] = members
+				if interp.goPaths == nil {
+					interp.goPaths = make(map[string]string)
+				}
+				interp.goPaths[name] = s.Path
 			}
 			return
 		}
@@ -85,23 +89,25 @@ func (interp *Interpreter) goPackageOfMember(m *ast.MemberExpr) (map[string]refl
 }
 
 // goMember finds the Go name a program means by member in a package, written
-// as the program calls the package. Failing to find one is a defect.
-func (interp *Interpreter) goMember(wrote string, members map[string]reflect.Value, member string) reflect.Value {
-	v, problem := lookupGoMember(members, member)
+// as the program calls the package, and answers what it names and the name.
+// Failing to find one is a defect.
+func (interp *Interpreter) goMember(wrote string, members map[string]reflect.Value, member string) (found reflect.Value, name string) {
+	found, name, problem := lookupGoMember(members, member)
 	if problem != "" {
 		panic(rt.Defect("error: %s%s", wrote, problem))
 	}
-	return v
+	return found, name
 }
 
 // lookupGoMember finds the exported name a program means by member: the name
 // the way Go spells it from the way Whisker writes it (to_upper is ToUpper) when
 // that is a name, otherwise the one name that is the same but for case and
-// underscores. It says what is wrong, ready to follow the package's name, when
-// it cannot find one name.
-func lookupGoMember(members map[string]reflect.Value, member string) (found reflect.Value, problem string) {
+// underscores. It answers the name found, which is what the tables of what a
+// Go function takes and answers are keyed by. It says what is wrong, ready to
+// follow the package's name, when it cannot find one name.
+func lookupGoMember(members map[string]reflect.Value, member string) (found reflect.Value, name, problem string) {
 	if v, ok := members[goName(member)]; ok {
-		return v, ""
+		return v, goName(member), ""
 	}
 	flat := strings.ReplaceAll(member, "_", "")
 	var names []string
@@ -112,12 +118,12 @@ func lookupGoMember(members map[string]reflect.Value, member string) (found refl
 	}
 	switch len(names) {
 	case 0:
-		return reflect.Value{}, " has no " + member
+		return reflect.Value{}, "", " has no " + member
 	case 1:
-		return members[names[0]], ""
+		return members[names[0]], names[0], ""
 	}
 	sort.Strings(names)
-	return reflect.Value{}, "." + member + " could mean " + strings.Join(names, " or ")
+	return reflect.Value{}, "", "." + member + " could mean " + strings.Join(names, " or ")
 }
 
 // goName spells a name the way Go writes it: new_from_config becomes

@@ -64,6 +64,9 @@ func run(args []js.Value) any {
 	interp.SetTypeInfo(ti)
 	// The Go packages compiled into this build are the ones a program can call.
 	interp.SetGoPackages(gotable.Packages)
+	interp.SetGoRuneShapes(gotable.RuneShapes)
+	interp.SetGoRuneMethods(gotable.RuneMethods)
+	interp.SetGoRuneParams(gotable.RuneParams)
 	// Explicit playground step limit — adjust here if playground limit should differ from default
 	interp.SetStepLimit(10_000_000)
 	// WASM goroutine stacks are small, so cap recursion to get a catchable

@@ -46,6 +46,10 @@ type Report struct {
 	// UTF-8, which Whisker cannot write: each is a placeholder literal in
 	// Args, mapped to the bytes it stands for. A run replaces them.
 	Raw map[string]string
+	// Runes is, for a counterexample, the Runes of Args that are no code
+	// point, which no rune literal writes: each is a placeholder rune literal
+	// in Args, mapped to the Rune it stands for. A run replaces them.
+	Runes map[rune]rune
 }
 
 // DefaultTimeout is how long the solver is given for each obligation.
@@ -137,9 +141,9 @@ func run(v *Verification, z3 string, timeout time.Duration) (Report, error) {
 				// the one the run takes: the run's is the one named.
 				inGo = confirmed
 			}
-			args, raw := modelArgs(v.Params, model)
+			args, raw, runes := modelArgs(v.Params, model)
 			return Report{Func: v.Func, Status: Counterexample, Detail: formatModel(v.Params, model), Violates: o.Description, InGo: inGo,
-				Args: args, Raw: raw}, nil
+				Args: args, Raw: raw, Runes: runes}, nil
 		default:
 			if rep.Status == Proved {
 				rep = Report{Func: v.Func, Status: Unknown, Violates: o.Description,

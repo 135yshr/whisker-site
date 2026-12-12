@@ -293,6 +293,11 @@ func fuzzInputFormat(params []ast.Param) string {
 		if bt, ok := p.TypeAnn.(*ast.BasicType); ok && bt.Name == "uint" {
 			parts[i] = p.Name + "=%du"
 		}
+		// A Rune is reported as its code point, U+0061, whatever the fuzzer's
+		// int32 was before it was made one (see rt.FuzzRune).
+		if bt, ok := p.TypeAnn.(*ast.BasicType); ok && bt.Name == "rune" {
+			parts[i] = p.Name + "=%U"
+		}
 	}
 	return strings.Join(parts, ", ")
 }
@@ -304,6 +309,9 @@ func fuzzRawArgs(params []ast.Param) []string {
 	args := make([]string, len(params))
 	for i, p := range params {
 		args[i] = p.Name + "_raw"
+		if bt, ok := p.TypeAnn.(*ast.BasicType); ok && bt.Name == "rune" {
+			args[i] = "rt.FuzzRune(" + p.Name + "_raw)"
+		}
 	}
 	return args
 }
@@ -344,6 +352,8 @@ func (g *Generator) fuzzSeedLiteral(expr ast.Expr) (lit, goType string, ok bool)
 		return fmt.Sprintf("int64(%d)", e.Value), "int64", true
 	case *ast.UIntLit:
 		return fmt.Sprintf("uint64(%d)", e.Value), "uint64", true
+	case *ast.RuneLit:
+		return fmt.Sprintf("int32(%d)", e.Value), "int32", true
 	case *ast.FloatLit:
 		return fmt.Sprintf("float64(%g)", e.Value), "float64", true
 	case *ast.StringLit:
@@ -371,7 +381,7 @@ func fuzzableParam(p ast.Param) bool {
 		return false
 	}
 	switch bt.Name {
-	case "int", "uint", "float", "string", "bool":
+	case "int", "uint", "rune", "float", "string", "bool":
 		return true
 	}
 	return false
@@ -393,6 +403,10 @@ func (g *Generator) fuzzGoType(p ast.Param) string {
 			return "int64"
 		case "uint":
 			return "uint64"
+		case "rune":
+			// Go's fuzzer has no rune of its own: it makes an int32, and
+			// rt.FuzzRune turns what is no code point into one: fuzzing keeps to code points by choice, as a Rune may hold any int32.
+			return "int32"
 		case "float":
 			return "float64"
 		case "string":
@@ -410,6 +424,8 @@ func (g *Generator) fuzzConverter(typ, rawVar string) string {
 		return fmt.Sprintf("rt.NewInt(%s)", rawVar)
 	case "uint64":
 		return fmt.Sprintf("rt.NewUInt(%s)", rawVar)
+	case "int32":
+		return fmt.Sprintf("rt.NewRune(rt.FuzzRune(%s))", rawVar)
 	case "float64":
 		return fmt.Sprintf("rt.NewFloat(%s)", rawVar)
 	case "string":

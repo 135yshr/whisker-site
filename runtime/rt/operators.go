@@ -140,6 +140,10 @@ func Equal(a, b Value) Value {
 		if b, ok := b.(*UInt); ok {
 			return NewBool(a.Val == b.Val)
 		}
+	case *Rune:
+		if b, ok := b.(*Rune); ok {
+			return NewBool(a.Val == b.Val)
+		}
 	case *Float:
 		if b, ok := b.(*Float); ok {
 			return NewBool(a.Val == b.Val)
@@ -233,6 +237,10 @@ func LessThan(a, b Value) Value {
 		if b, ok := b.(*UInt); ok {
 			return NewBool(a.Val < b.Val)
 		}
+	case *Rune:
+		if b, ok := b.(*Rune); ok {
+			return NewBool(a.Val < b.Val)
+		}
 	case *Float:
 		if b, ok := b.(*Float); ok {
 			return NewBool(a.Val < b.Val)
@@ -250,6 +258,10 @@ func GreaterThan(a, b Value) Value {
 		}
 	case *UInt:
 		if b, ok := b.(*UInt); ok {
+			return NewBool(a.Val > b.Val)
+		}
+	case *Rune:
+		if b, ok := b.(*Rune); ok {
 			return NewBool(a.Val > b.Val)
 		}
 	case *Float:
@@ -271,6 +283,10 @@ func LessEqual(a, b Value) Value {
 		if b, ok := b.(*UInt); ok {
 			return NewBool(a.Val <= b.Val)
 		}
+	case *Rune:
+		if b, ok := b.(*Rune); ok {
+			return NewBool(a.Val <= b.Val)
+		}
 	case *Float:
 		if b, ok := b.(*Float); ok {
 			return NewBool(a.Val <= b.Val)
@@ -288,6 +304,10 @@ func GreaterEqual(a, b Value) Value {
 		}
 	case *UInt:
 		if b, ok := b.(*UInt); ok {
+			return NewBool(a.Val >= b.Val)
+		}
+	case *Rune:
+		if b, ok := b.(*Rune); ok {
 			return NewBool(a.Val >= b.Val)
 		}
 	case *Float:

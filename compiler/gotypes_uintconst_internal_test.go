@@ -34,7 +34,7 @@ func TestGoConstantsThatFitUInt64ButNotInt64AreUInt(t *testing.T) {
 		"min_int":   "int",
 		"typed":     "uint",
 		"typed_int": "int",
-		"rune":      "int",
+		"rune":      "rune",
 		"f":         "float",
 	} {
 		got, err := gp.Member("example.com/p", written)

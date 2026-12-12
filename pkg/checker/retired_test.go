@@ -22,7 +22,7 @@ func TestWhiskerRefusesTheConversionsOutsideTheCore(t *testing.T) {
 	}{
 		{`print(to_int("4"))`, `to_int is not part of Whisker: parseInt(s) reads text, truncate(x) drops the fraction of a Float`},
 		{`print(to_bytes("a"))`, `to_bytes is not part of Whisker: write toBytes(s)`},
-		{`print(to_runes("a"))`, `to_runes is not part of Whisker: a conversion that fine is Go's: import go "unicode/utf8", or write it with split`},
+		{`print(to_runes("a"))`, `to_runes is not part of Whisker: write toRunes(s)`},
 		{`print(round(2.5, 0))`, `round is not part of Whisker: rounding is Go's: import go "math" and write math.round(x)`},
 		{`print(map([1.5], round))`, `round is not part of Whisker: rounding is Go's: import go "math" and write math.round(x)`},
 	}

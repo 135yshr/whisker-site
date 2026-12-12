@@ -19,6 +19,11 @@ var binaryOps = map[token.Token]string{
 // expr reads an expression. What go/types folded to a constant is its value.
 func (t *fn) expr(e ast.Expr) Expr {
 	e = ast.Unparen(e)
+	// go/types gives a rune literal the type of what it meets (an int in
+	// n == 'a'), so the literal is looked for as it was written.
+	if lit, ok := e.(*ast.BasicLit); ok && lit.Kind == token.CHAR {
+		t.reject(e.Pos(), "a rune is not read yet")
+	}
 	if tv, ok := t.p.info.Types[e]; ok && tv.Value != nil {
 		return t.lit(e, tv)
 	}

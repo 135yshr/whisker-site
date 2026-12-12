@@ -119,13 +119,14 @@ func (c *Checker) checkPattern(pat ast.Pattern, want types.Type) {
 		// A pattern is an expression, and one naming something is a
 		// reference like any other. Walking it here is what records which
 		// declaration that name reaches, which the purity check reads.
-		c.inferExpr(p.Value)
+		got := c.inferExpr(p.Value)
 		if ident, ok := p.Value.(*ast.Ident); ok && c.info.VariantRefs[ident] {
 			c.checkVariantOf(ident.Name, ident.Token.Pos, want)
 		}
+		c.checkRuneLiteralPattern(p, got, want)
 	case *ast.RangePattern:
-		c.inferExpr(p.Low)
-		c.inferExpr(p.High)
+		low, high := c.inferExpr(p.Low), c.inferExpr(p.High)
+		c.checkRuneRangePattern(p, low, high, want)
 	case *ast.BindPattern:
 		if c.scopes[len(c.scopes)-1][p.Name] != nil {
 			c.addError(p.Token.Pos, "%s is bound twice in one pattern", p.Name)
@@ -149,7 +150,7 @@ func (c *Checker) checkListPattern(p *ast.ListPattern, want types.Type) {
 	switch w := c.completeType(types.Unwrap(want)).(type) {
 	case types.ListType:
 		elem = w.Elem
-	case types.IntType, types.UIntType, types.FloatType, types.StringType, types.BoolType, types.UnitType,
+	case types.IntType, types.UIntType, types.FloatType, types.RuneType, types.StringType, types.BoolType, types.UnitType,
 		types.MapType, types.DecoderType, types.FuncType, types.StructType, types.SumType, types.NewType:
 		c.addError(p.Token.Pos, "a list pattern can never match a value of type %s", c.typeName(w))
 	}
@@ -595,4 +596,84 @@ func (c *Checker) uncoveredList(rows [][]ast.Pattern, cols []types.Type) ([]stri
 		return append([]string{head + "]"}, w[n:]...), true
 	}
 	return nil, false
+}
+
+// scalarKind is the name of a scalar type a literal pattern has, and whether
+// it is one a Rune can be mistaken for or mistaken by: an Int, a UInt, a Float,
+// a String, a Bool or a Rune. A named Go type is the scalar it is made of.
+func (c *Checker) scalarKind(t types.Type) (string, bool) {
+	if t == nil {
+		return "", false
+	}
+	switch types.Peel(c.completeType(types.Unwrap(t))).(type) {
+	case types.RuneType:
+		return "Rune", true
+	case types.IntType:
+		return "Int", true
+	case types.UIntType:
+		return "UInt", true
+	case types.FloatType:
+		return "Float", true
+	case types.StringType:
+		return "String", true
+	case types.BoolType:
+		return "Bool", true
+	}
+	return "", false
+}
+
+// withAn writes a type's name with its article, as the messages do.
+func withAn(kind string) string {
+	if kind == "Int" || kind == "UInt" {
+		return "an " + kind
+	}
+	return "a " + kind
+}
+
+// runeHint says how to write what a Rune and an Int each mean.
+func runeHint(pattern, scrutinee string) string {
+	switch {
+	case pattern == "Int" && scrutinee == "Rune":
+		return "; write 'a', or match on runeToInt(c)"
+	case pattern == "Rune" && scrutinee == "Int":
+		return "; write 97, or match on intToRune(n)"
+	}
+	return ""
+}
+
+// checkRuneLiteralPattern refuses a literal pattern of another type than what
+// is matched when one of the two is a Rune: an Int never equals a Rune at run
+// time, so the arm could not be reached, and a proof must not read it as if it
+// could.
+func (c *Checker) checkRuneLiteralPattern(p *ast.LiteralPattern, got, want types.Type) {
+	g, gok := c.scalarKind(got)
+	w, wok := c.scalarKind(want)
+	if !gok || !wok || g == w || (g != "Rune" && w != "Rune") {
+		return
+	}
+	c.addError(p.Token.Pos, "The pattern %s is %s, but what is matched is %s%s", ast.ExprString(p.Value), withAn(g), withAn(w), runeHint(g, w))
+}
+
+// checkRuneRangePattern is the same for a range: each end is of the type of
+// what is matched, and the two ends are of one type.
+func (c *Checker) checkRuneRangePattern(p *ast.RangePattern, low, high, want types.Type) {
+	l, lok := c.scalarKind(low)
+	h, hok := c.scalarKind(high)
+	w, wok := c.scalarKind(want)
+	shown := ast.ExprString(p.Low) + ".." + ast.ExprString(p.High)
+	if lok && hok && l != h && (l == "Rune" || h == "Rune") {
+		c.addError(p.Token.Pos, "The range %s mixes %s and %s", shown, withAn(l), withAn(h))
+		return
+	}
+	// Each end is checked on its own: an end whose type is not known yet
+	// must not let the other through.
+	for _, end := range []struct {
+		kind  string
+		known bool
+	}{{l, lok}, {h, hok}} {
+		if end.known && wok && end.kind != w && (end.kind == "Rune" || w == "Rune") {
+			c.addError(p.Token.Pos, "The range %s is of %s, but what is matched is %s%s", shown, end.kind, withAn(w), runeHint(end.kind, w))
+			return
+		}
+	}
 }

@@ -52,6 +52,9 @@ func convertGoType(t gotypes.Type) types.Type {
 
 func convertBasic(b *gotypes.Basic) types.Type {
 	switch info := b.Info(); {
+	case b.Name() == "rune" || b.Kind() == gotypes.UntypedRune:
+		// Go's rune is a code point, a Rune here. A typed int32 stays an Int.
+		return types.RuneType{}
 	case b.Kind() == gotypes.Uint || b.Kind() == gotypes.Uint64 || b.Kind() == gotypes.Uintptr:
 		// These are 64 bits wide and may not fit an Int: they are a UInt.
 		return types.UIntType{}

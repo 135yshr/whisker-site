@@ -61,6 +61,8 @@ func GenFor(typeName string) (Gen, bool) {
 		return IntGen(), true
 	case "uint":
 		return UIntGen(), true
+	case "rune":
+		return RuneGen(), true
 	case "float":
 		return FloatGen(), true
 	case "bool":
@@ -135,6 +137,49 @@ func UIntGen() Gen {
 			var out []rt.Value
 			for _, c := range shrinkUint64(n.Val) {
 				out = append(out, rt.NewUInt(c))
+			}
+			return out
+		},
+	}
+}
+
+// RuneGen generates code points: 0 to 0x10FFFF, never a surrogate. That is a
+// choice of the generator, not a rule of the type: a Rune from Go may hold any
+// int32, but a property is tried on the values a program makes. Edges: 0, 'a',
+// 0x7F and 0x80 (the last one-byte code point of UTF-8 and the first of two),
+// 0xD7FF and 0xE000 (either side of the surrogates), 0xFFFF and 0x10000 (the
+// last of the Basic Multilingual Plane and the first beyond it), and 0x10FFFF.
+// A run shrinks toward 'a'.
+func RuneGen() Gen {
+	edges := []rune{0, 'a', 0x7F, 0x80, 0xD7FF, 0xE000, 0xFFFF, 0x10000, 0x10FFFF}
+	return Gen{
+		Name: "rune",
+		Generate: func(r *rand.Rand, i int) rt.Value {
+			if v, ok := pick(edges, i); ok {
+				return rt.NewRune(v)
+			}
+			switch r.IntN(4) {
+			case 0:
+				return rt.NewRune(rune(0x20 + r.IntN(0x5F)))
+			case 1:
+				return rt.NewRune(multibyte[r.IntN(len(multibyte))])
+			}
+			// Anywhere in the range: a draw that lands in the surrogates
+			// moves past them.
+			n := r.IntN(0x110000 - 0x800)
+			if n >= 0xD800 {
+				n += 0x800
+			}
+			return rt.NewRune(rune(n))
+		},
+		Shrink: func(v rt.Value) []rt.Value {
+			c, ok := v.(*rt.Rune)
+			if !ok {
+				return nil
+			}
+			var out []rt.Value
+			for _, n := range shrinkRune(c.Val) {
+				out = append(out, rt.NewRune(n))
 			}
 			return out
 		},

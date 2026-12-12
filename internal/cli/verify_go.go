@@ -11,6 +11,7 @@ import (
 	"github.com/135yshr/whisker/compiler"
 	"github.com/135yshr/whisker/pkg/ast"
 	"github.com/135yshr/whisker/pkg/goreader"
+	"github.com/135yshr/whisker/pkg/token"
 	"github.com/135yshr/whisker/pkg/types"
 	"github.com/135yshr/whisker/pkg/verify"
 	rttesting "github.com/135yshr/whisker/runtime/testing"
@@ -27,10 +28,10 @@ var newGoRun = func(b verify.GoBuild, funcs []*goreader.Func) (verify.GoRun, err
 }
 
 // runCall runs the function fn of the program in path on args (see
-// verify.Report.Raw for raw), built as
+// verify.Report.Raw for raw and verify.Report.Runes for runes), built as
 // `whisker run` builds it (see compiler.RunCall). A test stands in a run.
-var runCall = func(path, fn string, args []string, raw map[string]string) (string, error) {
-	return compiler.New(nil).RunCall(path, fn, args, raw)
+var runCall = func(path, fn string, args []string, raw map[string]string, runes map[rune]rune) (string, error) {
+	return compiler.New(nil).RunCall(path, fn, args, raw, runes)
 }
 
 // propSettings is the seed and the number of inputs that the Go functions of
@@ -175,8 +176,8 @@ func confirmInGo(path string, order []*ast.FuncStmt, outcomes map[string]*outcom
 		if o == nil || o.err != nil || o.skipped != "" || o.rep.Status != verify.Counterexample || len(o.reads) == 0 {
 			continue
 		}
-		call := showCall(fn.Name, o.rep.Args, o.rep.Raw)
-		said, err := runCall(path, fn.Name, o.rep.Args, o.rep.Raw)
+		call := showCall(fn.Name, o.rep.Args, o.rep.Raw, o.rep.Runes)
+		said, err := runCall(path, fn.Name, o.rep.Args, o.rep.Raw, o.rep.Runes)
 		switch {
 		case err != nil:
 			o.rep = verify.Report{Func: fn.Name, Status: verify.Unknown, InGo: o.rep.InGo,
@@ -200,12 +201,16 @@ func confirmInGo(path string, order []*ast.FuncStmt, outcomes map[string]*outcom
 
 // showCall writes a call of fn on args as the user is shown it: a placeholder
 // for bytes (see verify.Report.Raw), an argument or inside one, is the bytes,
-// quoted.
-func showCall(fn string, args []string, raw map[string]string) string {
+// quoted, and one for a Rune that is no code point (see verify.Report.Runes)
+// is the number it is, as the counterexample shows it.
+func showCall(fn string, args []string, raw map[string]string, runes map[rune]rune) string {
 	shown := make([]string, len(args))
 	for i, a := range args {
 		for placeholder, value := range raw {
 			a = strings.ReplaceAll(a, strconv.Quote(placeholder), strconv.Quote(value))
+		}
+		for placeholder, value := range runes {
+			a = strings.ReplaceAll(a, token.QuoteRune(placeholder), strconv.Itoa(int(value)))
 		}
 		shown[i] = a
 	}

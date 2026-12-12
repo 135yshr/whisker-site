@@ -134,6 +134,12 @@ var table = index(
 	unary("upper", "rt.Upper", rt.Upper, Pure),
 	// toBytes is the bytes of a String, each 0 to 255, as a List of Ints.
 	unary("toBytes", "rt.ToBytes", rt.ToBytes, Pure),
+	// toRunes is the code points of a String as a List of Runes; runeToInt and
+	// intToRune cross between a Rune and an Int, and runesToString joins them.
+	unary("toRunes", "rt.ToRunes", rt.ToRunes, Pure),
+	unary("runeToInt", "rt.RuneToInt", rt.RuneToInt, Pure),
+	unary("intToRune", "rt.IntToRune", rt.IntToRune, Pure),
+	unary("runesToString", "rt.RunesToString", rt.RunesToString, Pure),
 	unary("lower", "rt.Lower", rt.Lower, Pure),
 	unary("trim", "rt.Trim", rt.Trim, Pure),
 	unary("sort", "rt.Sort", rt.Sort, Pure),

@@ -21,8 +21,9 @@ print(math.sqrt(16.0))
 print(math.pi)
 
 print(utf8.runeCountInString("hoot字"))
-print(unicode.toUpper(97))
-print(unicode.isUpper(65))
+print(unicode.toUpper('a'))
+print(unicode.isUpper('A'))
+print(utf8.decodeRuneInString("字x"))
 
 print(regexp.matchString("[0-9]+", "cat 9 lives")?)
 digits := regexp.mustCompile("[0-9]+")

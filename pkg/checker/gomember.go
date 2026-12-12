@@ -118,8 +118,10 @@ func bridgeParam(p types.GoParam) types.Type {
 	if p.Nilable {
 		return types.AnyType{}
 	}
-	switch types.Unwrap(p.Type).(type) {
-	case types.IntType, types.StringType, types.BoolType:
+	// A named Go type (type Letter rune) is held to itself, as its
+	// representation decides what it takes.
+	switch types.Peel(p.Type).(type) {
+	case types.IntType, types.RuneType, types.StringType, types.BoolType:
 		return p.Type
 	}
 	return types.AnyType{}

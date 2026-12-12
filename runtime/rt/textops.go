@@ -122,6 +122,10 @@ func Sort(v Value) Value {
 		sort.SliceStable(items, func(i, j int) bool {
 			return items[i].(*UInt).Val < items[j].(*UInt).Val
 		})
+	case "Rune":
+		sort.SliceStable(items, func(i, j int) bool {
+			return items[i].(*Rune).Val < items[j].(*Rune).Val
+		})
 	default:
 		sort.SliceStable(items, lessNumber(items))
 	}
@@ -141,6 +145,8 @@ func sortableKind(items []Value) string {
 			this = "number"
 		case *UInt:
 			this = "UInt"
+		case *Rune:
+			this = "Rune"
 		default:
 			Defect("error: sort cannot order a %s", typeNameOf(item))
 		}

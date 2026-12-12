@@ -112,6 +112,8 @@ func exprString(e Expr, parent int, x *exprCtx) string {
 		return strconv.FormatInt(e.Value, 10)
 	case *UIntLit:
 		return strconv.FormatUint(e.Value, 10) + "u"
+	case *RuneLit:
+		return token.QuoteRune(e.Value)
 	case *FloatLit:
 		s := strconv.FormatFloat(e.Value, 'g', -1, 64)
 		if !strings.ContainsAny(s, ".eEn") {

@@ -21,6 +21,8 @@ func TestUnreachableArm(t *testing.T) {
 		{"a narrower arm does not cover its variant", armDecl + "print(match Some(1) { Some(0) => 0, Some(x) => x, None => 1 })", 0},
 		{"an int literal inside a tuple is covered", "print(match (1, 2) { (1, _) => 1, (1, 3) => 2, _ => 3 })", 1},
 		{"an unsigned literal inside a tuple is covered", "print(match (1u, 2u) { (1u, _) => 1, (1u, 3u) => 2, _ => 3 })", 1},
+		{"a rune literal inside a tuple is covered", "print(match ('a', 2) { ('a', _) => 1, ('a', 3) => 2, _ => 3 })", 1},
+		{"different runes then _", "print(match 'a' { 'a' => 1, 'b' => 2, _ => 3 })", 0},
 		{"unsigned literals then _", "print(match 3u { 1u => 1, 2u => 2, _ => 3 })", 0},
 		{"literals then _", "print(match 3 { 1 => 1, 2 => 2, _ => 3 })", 0},
 		{"a list arm after [] and [_, .._]", "print(match [1] { [] => 0, [_, .._] => 1, [x] => 2 })", 1},

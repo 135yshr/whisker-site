@@ -66,7 +66,8 @@ func TestRemovedNumericTypesAreCompileErrors(t *testing.T) {
 	for src, want := range map[string]string{
 		"b uint8 := 3\n":              "Unknown type uint8; uint8 is gone: every integer is an Int",
 		"fn f(a int32) Int { a }\n":   "Unknown type int32; int32 is gone",
-		"r rune := 65\n":              "Unknown type rune; rune is gone",
+		"r rune := 'a'\n":             "rune is not a type: the built-in types are capitalised, so write Rune",
+		"print(rune(65))\n":           "undefined variable rune; rune is gone: a code point is a Rune",
 		"x byte := 1\n":               "Unknown type byte; byte is gone",
 		"f float32 := 1.5\n":          "Unknown type float32; float32 is gone: every floating-point number is a Float",
 		"f float64 := 1.5\n":          "Unknown type float64; float64 is gone: every floating-point number is a Float",

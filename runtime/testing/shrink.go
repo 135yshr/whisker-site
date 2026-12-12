@@ -86,6 +86,23 @@ func shrinkInt64(x int64) []int64 {
 	return out
 }
 
+// shrinkRune lists code points nearer 'a' than x, the nearest first: 'a', then
+// x moved toward 'a' by halves of its distance. A surrogate is never offered.
+func shrinkRune(x rune) []rune {
+	if x == 'a' {
+		return nil
+	}
+	out := []rune{'a'}
+	d := x - 'a'
+	for h := d / 2; h != 0; h /= 2 {
+		c := x - h
+		if rt.ValidRune(int64(c)) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
 // shrinkUint64 lists unsigned integers nearer 0 than x, the nearest first: 0,
 // then x moved toward 0 by halves of its size. Nothing goes below 0.
 func shrinkUint64(x uint64) []uint64 {

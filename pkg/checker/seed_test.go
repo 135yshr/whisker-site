@@ -126,7 +126,7 @@ func TestAFuzzParameterIsOneOfTheFiveTypesGoFuzzes(t *testing.T) {
 	} {
 		_, errs := check(t, src)
 		got := messages(errs)
-		if !strings.Contains(got, "parameter") || !strings.Contains(got, "cannot be fuzzed (use Int, UInt, Float, String or Bool)") {
+		if !strings.Contains(got, "parameter") || !strings.Contains(got, "cannot be fuzzed (use Int, UInt, Rune, Float, String or Bool)") {
 			t.Errorf("%s: errors %q, want the type refused with the five listed", name, got)
 		}
 	}
@@ -173,7 +173,7 @@ func TestWhiskerSeedsAreCheckedToo(t *testing.T) {
 		"prop uint":      {"fn propA(x UInt) {\n  seed(7)\n  assert(true)\n}\n", "write 7u"},
 		"not a literal":  {"fn fuzzA(x Int) {\n  seed(1 + 2)\n}\n", "must be a literal"},
 		"not a name":     {"fn fuzzA(x Int) {\n  seed(x)\n}\n", "must be a literal"},
-		"list":           {"fn fuzzA(xs List[Int]) {\n  assert(true)\n}\n", "cannot be fuzzed (use Int, UInt, Float, String or Bool)"},
+		"list":           {"fn fuzzA(xs List[Int]) {\n  assert(true)\n}\n", "cannot be fuzzed (use Int, UInt, Rune, Float, String or Bool)"},
 		"count":          {"fn fuzzA(x Int) {\n  seed(1, 2)\n}\n", "seed 1 has 2 values but function takes 1 parameters"},
 		"prop binds":     {"fn propA(x Int) {\n  seed(x)\n  assert(true)\n}\n", "which the function binds"},
 	} {

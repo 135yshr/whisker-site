@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/135yshr/whisker/runtime/rt"
 )
@@ -235,10 +236,37 @@ func formatArgs(names []string, args []rt.Value) string {
 }
 
 func formatValue(v rt.Value) string {
-	if s, ok := v.(*rt.String); ok {
-		return strconv.Quote(s.Val)
+	switch x := v.(type) {
+	case *rt.String:
+		return strconv.Quote(x.Val)
+	case *rt.Rune:
+		// One that cannot be seen, NUL or a space among them, is written as
+		// its literal is; the rest as they print.
+		if !unicode.IsPrint(x.Val) || x.Val == ' ' {
+			return rt.QuoteRune(x.Val)
+		}
+	case *rt.List:
+		return formatList(x)
 	}
 	return v.String()
+}
+
+// formatList writes a list as it prints, except that a Rune in it, at any
+// depth of lists, is shown as formatValue shows one, so a NUL in a list is
+// seen.
+func formatList(l *rt.List) string {
+	parts := make([]string, len(l.Items))
+	for i, item := range l.Items {
+		switch x := item.(type) {
+		case *rt.Rune:
+			parts[i] = formatValue(x)
+		case *rt.List:
+			parts[i] = formatList(x)
+		default:
+			parts[i] = item.String()
+		}
+	}
+	return "[" + strings.Join(parts, ", ") + "]"
 }
 
 // recordSkip prints the line for a check that could not be run, and records it

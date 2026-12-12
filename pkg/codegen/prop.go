@@ -32,7 +32,7 @@ func (g *Generator) propTypeName(p ast.Param) (typeName, reason string) {
 func (g *Generator) propTypeExpr(texpr ast.TypeExpr) (typeName, reason string) {
 	if t, ok := texpr.(*ast.BasicType); ok {
 		switch t.Name {
-		case "int", "uint", "float", "string", "bool":
+		case "int", "uint", "rune", "float", "string", "bool":
 			return t.Name, ""
 		case "List":
 			if len(t.Args) != 1 {
@@ -142,6 +142,8 @@ func basicWord(name string) string {
 		return "Float"
 	case "uint":
 		return "UInt"
+	case "rune":
+		return "Rune"
 	case "string":
 		return "String"
 	case "bool":
@@ -154,5 +156,5 @@ func basicWord(name string) string {
 
 // propTypeList names the types a property parameter may have.
 func (g *Generator) propTypeList() string {
-	return "Int, UInt, Float, String, Bool or List"
+	return "Int, UInt, Rune, Float, String, Bool or List"
 }

@@ -23,13 +23,14 @@ var Whisker = &Dialect{
 	// function still written with one is refused with the name to write
 	// instead.
 	RetiredPrefixes: map[string]string{"catwalk_": "example", "test_": "test", "prop_": "prop", "fuzz_": "fuzz", "example_": "example"},
-	// to_int, to_runes and round are not in the core: the core has exactly
-	// seven conversions, and finer ones go through Go packages. to_bytes is
-	// the old spelling of toBytes, which gives the bytes of a String.
+	// to_int and round are not in the core: the core has exactly seven
+	// conversions, and finer ones go through Go packages. to_bytes and
+	// to_runes are the old spellings of toBytes and toRunes, which give the
+	// bytes and the code points of a String.
 	Retired: map[string]string{
 		"to_int":   "parseInt(s) reads text, truncate(x) drops the fraction of a Float",
 		"to_bytes": "write toBytes(s)",
-		"to_runes": "a conversion that fine is Go's: import go \"unicode/utf8\", or write it with split",
+		"to_runes": "write toRunes(s)",
 		"round":    "rounding is Go's: import go \"math\" and write math.round(x)",
 	},
 	// Whisker reaches Go's packages directly and has no packages of its own:
@@ -72,6 +73,7 @@ var Whisker = &Dialect{
 		token.FLOAT:    "a float",
 		token.UINT:     "an unsigned integer",
 		token.STRING:   "a string",
+		token.CHAR:     "a rune",
 		token.NEWLINE:  "end of line",
 		token.EOF:      "end of file",
 		token.ASSIGN:   "=",

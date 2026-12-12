@@ -64,11 +64,11 @@ func (c *Checker) checkFuzzParams(fn *ast.FuncStmt) {
 		}
 		if bt, ok := p.TypeAnn.(*ast.BasicType); ok && len(bt.Args) == 0 {
 			switch bt.Name {
-			case "int", "uint", "float", "string", "bool":
+			case "int", "uint", "rune", "float", "string", "bool":
 				continue
 			}
 		}
-		c.addError(p.Pos, "fuzz function %s: parameter %s has a type that cannot be fuzzed (use Int, UInt, Float, String or Bool)",
+		c.addError(p.Pos, "fuzz function %s: parameter %s has a type that cannot be fuzzed (use Int, UInt, Rune, Float, String or Bool)",
 			fn.Name, p.Name)
 	}
 }
@@ -166,7 +166,7 @@ func (c *Checker) afterSeed(s *seedScope, call *ast.CallExpr) {
 // number, with a leading minus where it has one, a string or a bool.
 func isSeedLiteral(e ast.Expr) bool {
 	switch e := e.(type) {
-	case *ast.IntLit, *ast.UIntLit, *ast.FloatLit, *ast.StringLit, *ast.BoolLit:
+	case *ast.IntLit, *ast.UIntLit, *ast.RuneLit, *ast.FloatLit, *ast.StringLit, *ast.BoolLit:
 		return true
 	case *ast.UnaryExpr:
 		if e.Op != token.MINUS {

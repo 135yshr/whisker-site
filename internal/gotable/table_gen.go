@@ -647,3 +647,247 @@ var Packages = map[string]map[string]reflect.Value{
 		"ValidString":            reflect.ValueOf(p_unicode_utf8.ValidString),
 	},
 }
+
+// RuneShapes says where a Go rune sits in what a member answers, by import path
+// and Go name: the words of rt.Runes. Reflection cannot tell a rune from an
+// int32, and the playground has no checker types for Go, so this is how it
+// reads a rune as a Rune, as a compiled program does.
+var RuneShapes = map[string]string{
+	"strconv.UnquoteChar": "R((r,_,_))",
+
+	"unicode.MaxASCII": "r",
+
+	"unicode.MaxLatin1": "r",
+
+	"unicode.MaxRune": "r",
+
+	"unicode.ReplacementChar": "r",
+
+	"unicode.SimpleFold": "r",
+
+	"unicode.To": "r",
+
+	"unicode.ToLower": "r",
+
+	"unicode.ToTitle": "r",
+
+	"unicode.ToUpper": "r",
+
+	"unicode.UpperLower": "r",
+
+	"unicode/utf8.DecodeLastRune": "(r,_)",
+
+	"unicode/utf8.DecodeLastRuneInString": "(r,_)",
+
+	"unicode/utf8.DecodeRune": "(r,_)",
+
+	"unicode/utf8.DecodeRuneInString": "(r,_)",
+
+	"unicode/utf8.MaxRune": "r",
+
+	"unicode/utf8.RuneError": "r",
+}
+
+// RuneMethods is the same for the methods of the named types of these packages,
+// by the type (with its import path, and no pointer), a dot, and the method's
+// name in lower case: what rt.MethodKey makes of a value a Go call answered.
+var RuneMethods = map[string]string{
+	"strings.Reader.readrune": "R((r,_))",
+
+	"unicode.CaseRange.delta": "[r]",
+
+	"unicode.SpecialCase.tolower": "r",
+
+	"unicode.SpecialCase.totitle": "r",
+
+	"unicode.SpecialCase.toupper": "r",
+}
+
+// RuneParams says, for each function and method (keyed as RuneShapes and
+// RuneMethods are) whose parameters include a rune or an integer, what each is:
+// r for a rune, i for an integer, _ for anything else. The compiler refuses an
+// Int where Go wants a rune, and a Rune where it wants an integer; the
+// playground, with no types of Go's, does the same when the call is made.
+var RuneParams = map[string]string{
+	"math.Float32frombits": "i",
+
+	"math.Inf": "i",
+
+	"math.IsInf": "_i",
+
+	"math.Jn": "i_",
+
+	"math.Ldexp": "_i",
+
+	"math.Pow10": "i",
+
+	"math.Yn": "i_",
+
+	"regexp.Regexp.findall": "_i",
+
+	"regexp.Regexp.findallindex": "_i",
+
+	"regexp.Regexp.findallstring": "_i",
+
+	"regexp.Regexp.findallstringindex": "_i",
+
+	"regexp.Regexp.findallstringsubmatch": "_i",
+
+	"regexp.Regexp.findallstringsubmatchindex": "_i",
+
+	"regexp.Regexp.findallsubmatch": "_i",
+
+	"regexp.Regexp.findallsubmatchindex": "_i",
+
+	"regexp.Regexp.split": "_i",
+
+	"strconv.AppendFloat": "__iii",
+
+	"strconv.AppendInt": "_ii",
+
+	"strconv.AppendQuoteRune": "_r",
+
+	"strconv.AppendQuoteRuneToASCII": "_r",
+
+	"strconv.AppendQuoteRuneToGraphic": "_r",
+
+	"strconv.AppendUint": "__i",
+
+	"strconv.FormatComplex": "_iii",
+
+	"strconv.FormatFloat": "_iii",
+
+	"strconv.FormatInt": "ii",
+
+	"strconv.FormatUint": "_i",
+
+	"strconv.IsGraphic": "r",
+
+	"strconv.IsPrint": "r",
+
+	"strconv.Itoa": "i",
+
+	"strconv.ParseComplex": "_i",
+
+	"strconv.ParseFloat": "_i",
+
+	"strconv.ParseInt": "_ii",
+
+	"strconv.ParseUint": "_ii",
+
+	"strconv.QuoteRune": "r",
+
+	"strconv.QuoteRuneToASCII": "r",
+
+	"strconv.QuoteRuneToGraphic": "r",
+
+	"strconv.UnquoteChar": "_i",
+
+	"strings.Builder.grow": "i",
+
+	"strings.Builder.writebyte": "i",
+
+	"strings.Builder.writerune": "r",
+
+	"strings.ContainsRune": "_r",
+
+	"strings.IndexByte": "_i",
+
+	"strings.IndexRune": "_r",
+
+	"strings.LastIndexByte": "_i",
+
+	"strings.Reader.readat": "_i",
+
+	"strings.Reader.seek": "ii",
+
+	"strings.Repeat": "_i",
+
+	"strings.Replace": "___i",
+
+	"strings.SplitAfterN": "__i",
+
+	"strings.SplitN": "__i",
+
+	"time.Date": "iiiiiii_",
+
+	"time.Duration.round": "i",
+
+	"time.Duration.truncate": "i",
+
+	"time.FixedZone": "_i",
+
+	"time.Ticker.reset": "i",
+
+	"time.Time.add": "i",
+
+	"time.Time.adddate": "iii",
+
+	"time.Time.round": "i",
+
+	"time.Time.truncate": "i",
+
+	"time.Timer.reset": "i",
+
+	"time.Unix": "ii",
+
+	"time.UnixMicro": "i",
+
+	"time.UnixMilli": "i",
+
+	"unicode.Is": "_r",
+
+	"unicode.IsControl": "r",
+
+	"unicode.IsDigit": "r",
+
+	"unicode.IsGraphic": "r",
+
+	"unicode.IsLetter": "r",
+
+	"unicode.IsLower": "r",
+
+	"unicode.IsMark": "r",
+
+	"unicode.IsNumber": "r",
+
+	"unicode.IsOneOf": "_r",
+
+	"unicode.IsPrint": "r",
+
+	"unicode.IsPunct": "r",
+
+	"unicode.IsSpace": "r",
+
+	"unicode.IsSymbol": "r",
+
+	"unicode.IsTitle": "r",
+
+	"unicode.IsUpper": "r",
+
+	"unicode.SimpleFold": "r",
+
+	"unicode.SpecialCase.tolower": "r",
+
+	"unicode.SpecialCase.totitle": "r",
+
+	"unicode.SpecialCase.toupper": "r",
+
+	"unicode.To": "ir",
+
+	"unicode.ToLower": "r",
+
+	"unicode.ToTitle": "r",
+
+	"unicode.ToUpper": "r",
+
+	"unicode/utf8.AppendRune": "_r",
+
+	"unicode/utf8.EncodeRune": "_r",
+
+	"unicode/utf8.RuneLen": "r",
+
+	"unicode/utf8.RuneStart": "i",
+
+	"unicode/utf8.ValidRune": "r",
+}

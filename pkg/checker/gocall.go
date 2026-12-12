@@ -98,18 +98,21 @@ func (c *Checker) goFuncOf(e *ast.CallExpr) (f *types.GoFunc, name string) {
 // left as its one argument, so its arity and the type of that argument are
 // checked as they are in `lib.add(n)`. A method of a Go value piped into is
 // checked where its type is known, and is not this.
-func (c *Checker) checkPipedGoCall(e *ast.PipeExpr, m *ast.MemberExpr) {
+//
+// It gives the type of the call, and nil when the piped function is not a Go
+// function that is known.
+func (c *Checker) checkPipedGoCall(e *ast.PipeExpr, m *ast.MemberExpr) types.Type {
 	if _, isGoValue := goOwnerOf(c.typeOf(m.Object)); isGoValue {
-		return
+		return nil
 	}
 	member, ok := c.goMember(m)
 	if !ok || member.Kind != types.GoFuncMember || member.Func == nil {
-		return
+		return nil
 	}
 	call := &ast.CallExpr{Token: m.Token, Fn: m}
 	c.pipedInto[call] = e.Left
 	defer delete(c.pipedInto, call)
-	c.checkGoCall(call, member.Func, ast.ExprStringSpelled(m), nil)
+	return c.checkGoCall(call, member.Func, ast.ExprStringSpelled(m), nil)
 }
 
 // resultType is the type Result[value, String].
@@ -299,7 +302,32 @@ func goArgNote(want, got types.Type) string {
 	if note := pointeeNote(want, got); note != "" {
 		return note
 	}
+	if note := goRuneNote(want, got); note != "" {
+		return note
+	}
 	return derefNote(got)
+}
+
+// goRuneNote says how to rewrite a call that passes an Int where Go wants a
+// rune, or a Rune where Go wants a number: Go's rune is a Rune here. A named
+// Go type is read as what it is made of, as the argument check reads it.
+func goRuneNote(want, got types.Type) string {
+	want, got = types.Peel(want), types.Peel(got)
+	switch {
+	case isRune(want) && isNumber(got):
+		return types.RuneWantedNote
+	case isRune(got) && isNumber(want):
+		return types.IntWantedNote
+	}
+	return ""
+}
+
+func isNumber(t types.Type) bool {
+	switch types.Unwrap(t).(type) {
+	case types.IntType, types.UIntType:
+		return true
+	}
+	return false
 }
 
 // pointeeNote names the Go types two pointers point at when they differ, which

@@ -18,6 +18,7 @@ const (
 	INT
 	FLOAT
 	UINT // 1024u: the literal keeps its u
+	CHAR // 'a': the literal is the text between the quotes
 	STRING
 
 	// Operators

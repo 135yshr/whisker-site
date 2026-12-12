@@ -303,6 +303,13 @@ func Format(tokens func(func(token.Token) bool), cfg Config) string {
 			buf.WriteByte('"')
 			buf.WriteString(tok.Literal)
 			buf.WriteByte('"')
+		case token.CHAR:
+			// A rune is spelled one way: itself if printable, else an escape.
+			if r, err := token.UnquoteRune(tok.Literal); err == nil {
+				buf.WriteString(token.QuoteRune(r))
+			} else {
+				buf.WriteString("'" + tok.Literal + "'")
+			}
 		default:
 			buf.WriteString(tok.Literal)
 		}
@@ -433,7 +440,7 @@ func previousNonTriviaType(toks []token.Token, idx int) token.TokenType {
 
 func isExpressionEnd(t token.TokenType) bool {
 	switch t {
-	case token.IDENT, token.INT, token.UINT, token.FLOAT, token.STRING,
+	case token.IDENT, token.INT, token.UINT, token.FLOAT, token.STRING, token.CHAR,
 		token.RPAREN, token.RBRACKET, token.RBRACE, token.QUESTION,
 		token.TRUE, token.FALSE, token.NONE:
 		return true

@@ -111,7 +111,9 @@ func TestACounterexampleARunDoesNotBreakIsUnknown(t *testing.T) {
 	offlineGo(t)
 	saved := runCall
 	t.Cleanup(func() { runCall = saved })
-	runCall = func(path, fn string, args []string, raw map[string]string) (string, error) { return "", nil }
+	runCall = func(path, fn string, args []string, raw map[string]string, runes map[rune]rune) (string, error) {
+		return "", nil
+	}
 	path := calcApp(t, "fn next(n Int) Int\n  requires n >= 0 && n <= 127\n  ensures result > n\n{\n  calc.inc(n)\n}\n")
 	out, errs, code := verifyIn(t, path)
 	want := "unknown: next (the solver found n = 127, which breaks ensures result > n, but a run of next(127) in Go returns, so it is not reported as a counterexample)\n"
@@ -128,7 +130,7 @@ func TestARunThatStopsOnTheRequiresIsNotAConfirmation(t *testing.T) {
 	offlineGo(t)
 	saved := runCall
 	t.Cleanup(func() { runCall = saved })
-	runCall = func(path, fn string, args []string, raw map[string]string) (string, error) {
+	runCall = func(path, fn string, args []string, raw map[string]string, runes map[rune]rune) (string, error) {
 		return "f.wsk:1:1: contract violated: next requires n >= 0 && n <= 127", nil
 	}
 	path := calcApp(t, "fn next(n Int) Int\n  requires n >= 0 && n <= 127\n  ensures result > n\n{\n  calc.inc(n)\n}\n")
@@ -141,13 +143,17 @@ func TestARunThatStopsOnTheRequiresIsNotAConfirmation(t *testing.T) {
 // The call a report shows has the string a placeholder stands for, as the
 // counterexample shows it, and not the placeholder.
 func TestTheCallShownHasTheBytesNotThePlaceholder(t *testing.T) {
-	got := showCall("f", []string{`"whisker-raw-bytes-0"`, "1", `"é"`}, map[string]string{"whisker-raw-bytes-0": "\xff"})
+	got := showCall("f", []string{`"whisker-raw-bytes-0"`, "1", `"é"`}, map[string]string{"whisker-raw-bytes-0": "\xff"}, nil)
 	if want := `f("\xff", 1, "é")`; got != want {
 		t.Errorf("got %s, want %s", got, want)
 	}
-	got = showCall("f", []string{`["a", "whisker-raw-bytes-0"]`}, map[string]string{"whisker-raw-bytes-0": "\xff"})
+	got = showCall("f", []string{`["a", "whisker-raw-bytes-0"]`}, map[string]string{"whisker-raw-bytes-0": "\xff"}, nil)
 	if want := `f(["a", "\xff"])`; got != want {
 		t.Errorf("inside a list: got %s, want %s", got, want)
+	}
+	got = showCall("f", []string{`['\u{100000}', 'a']`}, nil, map[rune]rune{0x100000: -1})
+	if want := `f([-1, 'a'])`; got != want {
+		t.Errorf("a Rune that is no code point: got %s, want %s", got, want)
 	}
 }
 

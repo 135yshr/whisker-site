@@ -159,6 +159,9 @@ func sameLiteral(a, b ast.Expr) bool {
 	case *ast.UIntLit:
 		y, ok := b.(*ast.UIntLit)
 		return ok && x.Value == y.Value
+	case *ast.RuneLit:
+		y, ok := b.(*ast.RuneLit)
+		return ok && x.Value == y.Value
 	case *ast.StringLit:
 		y, ok := b.(*ast.StringLit)
 		return ok && x.Value == y.Value

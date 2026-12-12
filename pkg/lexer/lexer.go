@@ -124,6 +124,31 @@ func (l *Lexer) readString() token.Token {
 	return l.makeToken(token.ILLEGAL, l.input[start:l.pos], pos)
 }
 
+// readRune reads a rune literal: the text between single quotes, kept as
+// written. A backslash takes the next character with it, so \' does not close
+// the literal. One that is not closed on its line is ILLEGAL.
+func (l *Lexer) readRune() token.Token {
+	pos := l.currentPos()
+	l.advance() // skip opening quote
+	start := l.pos
+	for l.pos < len(l.input) {
+		r := l.peek()
+		if r == '\n' {
+			break
+		}
+		if r == '\'' {
+			lit := l.input[start:l.pos]
+			l.advance() // skip closing quote
+			return l.makeToken(token.CHAR, lit, pos)
+		}
+		if r == '\\' && l.peekAt(1) != '\n' {
+			l.advance() // skip backslash
+		}
+		l.advance()
+	}
+	return l.makeToken(token.ILLEGAL, l.input[start:l.pos], pos)
+}
+
 func (l *Lexer) readNumber() token.Token {
 	pos := l.currentPos()
 	start := l.pos
@@ -219,6 +244,10 @@ func (l *Lexer) Tokens() iter.Seq[token.Token] {
 				}
 			case r == '"':
 				if !yield(l.readString()) {
+					return
+				}
+			case r == '\'':
+				if !yield(l.readRune()) {
 					return
 				}
 			case unicode.IsDigit(r):

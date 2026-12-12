@@ -13,7 +13,7 @@ type TypeExpr interface {
 // pkg/whisker).
 type BasicType struct {
 	Token token.Token
-	Name  string // "int", "uint", "float", "string", "bool", "unit", "List", "Dict"
+	Name  string // "int", "uint", "rune", "float", "string", "bool", "unit", "List", "Dict"
 	// Args are the type arguments written in brackets after the name: only
 	// List and Dict take them, `List[Int]`. Empty for a bare name.
 	Args []TypeExpr

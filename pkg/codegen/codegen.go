@@ -18,6 +18,9 @@ import (
 
 // Generator produces Go source code from a Whisker AST.
 type Generator struct {
+	// pipeCalls holds the type of the call a pipe stands for: the call is made
+	// up by the generator, so the checker has no type for it.
+	pipeCalls map[*ast.CallExpr]types.Type
 	funcs     []string
 	topLevel  []string
 	imports   map[string]string // runtime package name → Go import path
@@ -1953,6 +1956,10 @@ func (g *Generator) genExpr(expr ast.Expr) string {
 		return fmt.Sprintf("rt.NewInt(%d)", e.Value)
 	case *ast.UIntLit:
 		return fmt.Sprintf("rt.NewUInt(%d)", e.Value)
+	case *ast.RuneLit:
+		// A Rune is held as a rt.Value, never as a native Go value: Go's rune
+		// is an int32 and says nothing of being a code point.
+		return fmt.Sprintf("rt.NewRune(%d)", e.Value)
 	case *ast.FloatLit:
 		return fmt.Sprintf("rt.NewFloat(%g)", e.Value)
 	case *ast.StringLit:
@@ -2011,7 +2018,7 @@ func (g *Generator) genExpr(expr ast.Expr) string {
 				if isUInt && g.typeInfo != nil && g.typeInfo.GoConsts[e] {
 					ref = "uint64(" + ref + ")"
 				}
-				return fmt.Sprintf("rt.FromGo(%s)", ref)
+				return g.goRunes(fmt.Sprintf("rt.FromGo(%s)", ref), g.getExprType(e))
 			}
 			if realPkg, ok := g.resolveImportName(obj.Name); ok {
 				g.markPackageUsed(realPkg)
@@ -2019,9 +2026,9 @@ func (g *Generator) genExpr(expr ast.Expr) string {
 			}
 			// A binding is written as the generator spells it: a name it had
 			// to rename, or one held as a native Go value, is not its own text.
-			return fmt.Sprintf("rt.GetMember(%s, %q)", g.genExpr(obj), e.Member)
+			return g.goRunes(fmt.Sprintf("rt.GetMember(%s, %q)", g.genExpr(obj), e.Member), g.getExprType(e))
 		}
-		return fmt.Sprintf("rt.GetMember(%s, %q)", g.genExpr(e.Object), e.Member)
+		return g.goRunes(fmt.Sprintf("rt.GetMember(%s, %q)", g.genExpr(e.Object), e.Member), g.getExprType(e))
 	default:
 		return fmt.Sprintf("/* unsupported expr: %T */", expr)
 	}
@@ -2250,6 +2257,10 @@ func (g *Generator) genCallOfBoundName(ident *ast.Ident, rawArgs []ast.Expr, arg
 }
 
 func (g *Generator) genMemberCall(call *ast.CallExpr, member *ast.MemberExpr, rawArgs []ast.Expr) string {
+	return g.goRunes(g.genMemberCallPlain(call, member, rawArgs), g.callType(call))
+}
+
+func (g *Generator) genMemberCallPlain(call *ast.CallExpr, member *ast.MemberExpr, rawArgs []ast.Expr) string {
 	args := make([]string, len(rawArgs))
 	for i, a := range rawArgs {
 		// _ is where a Go function writes its result: the checker has seen to
@@ -2551,7 +2562,33 @@ func (g *Generator) genPipe(e *ast.PipeExpr) string {
 		args = []ast.Expr{e.Left}
 	}
 
-	return g.genCall(&ast.CallExpr{Token: e.Token, Fn: fn, Args: args})
+	call := &ast.CallExpr{Token: e.Token, Fn: fn, Args: args}
+	if t := g.getExprType(e); t != nil {
+		if g.pipeCalls == nil {
+			g.pipeCalls = map[*ast.CallExpr]types.Type{}
+		}
+		g.pipeCalls[call] = t
+	}
+	return g.genCall(call)
+}
+
+// goRunes makes a Rune of what Go answered where the program's types say it is
+// one. Reflection cannot tell Go's rune from an int32, so the checker's type
+// decides, here and in the interpreter alike (types.RuneShape, rt.Runes).
+func (g *Generator) goRunes(code string, t types.Type) string {
+	if shape := types.RuneShape(t); shape != "" {
+		return fmt.Sprintf("rt.Runes(%s, %q)", code, shape)
+	}
+	return code
+}
+
+// callType is the type of a call: the checker's, or the pipe's for a call a
+// pipe stands for.
+func (g *Generator) callType(call *ast.CallExpr) types.Type {
+	if t := g.getExprType(call); t != nil {
+		return t
+	}
+	return g.pipeCalls[call]
 }
 
 // genTry writes the exit form of `x?` and `x ? f`, where there is no function

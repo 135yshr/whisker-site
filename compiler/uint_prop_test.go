@@ -118,11 +118,11 @@ func TestFuzzTakesUInt(t *testing.T) {
 
 func TestPropAndFuzzMessagesListUInt(t *testing.T) {
 	_, _, _, err := whiskerCompiler().CompileFuzzToGo("fn fuzzL(xs List) {\n  seed([1, 2])\n}\n", "x_fuzz.wsk")
-	if err == nil || !strings.Contains(err.Error(), "Int, UInt, Float, String or Bool") {
+	if err == nil || !strings.Contains(err.Error(), "Int, UInt, Rune, Float, String or Bool") {
 		t.Errorf("fuzz message: %v", err)
 	}
 	_, err = whiskerCompiler().CompileTestToGo("fn propX(x Dict[Int]) {\n  assert(true)\n}\n", "p_test.wsk")
-	if err == nil || !strings.Contains(err.Error(), "Int, UInt, Float, String, Bool or List") {
+	if err == nil || !strings.Contains(err.Error(), "Int, UInt, Rune, Float, String, Bool or List") {
 		t.Errorf("whisker prop message: %v", err)
 	}
 }

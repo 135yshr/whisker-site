@@ -242,6 +242,8 @@ type param struct {
 	src  types.Type // the type as the checker has it, which says where a uint is
 }
 
+const reasonRune = "a Rune holds any int32, and Lean's Char only a code point, so a Rune is not exported"
+
 // leanType writes a type as Lean's: a list is a List, a tuple a product.
 func leanType(t types.Type) (lean, reason string) {
 	switch tt := types.Unwrap(t).(type) {
@@ -252,6 +254,12 @@ func leanType(t types.Type) (lean, reason string) {
 		// uint is a defect: a Nat, with each parameter bounded by 2^64 in a
 		// theorem.
 		return "Nat", ""
+	case types.RuneType:
+		// A Rune holds any int32, as Go's rune does, and Lean's Char is a code
+		// point and nothing else: a theorem about Chars would leave out the
+		// values -1 and 0xD800 and would not be a theorem about the Rune. So a
+		// Rune is not exported.
+		return "", reasonRune
 	case types.BoolType:
 		return "Bool", ""
 	case types.FloatType:
@@ -289,6 +297,28 @@ func leanType(t types.Type) (lean, reason string) {
 		return "", "it uses a struct or a type of its own"
 	}
 	return "", fmt.Sprintf("the type %s is not supported", t)
+}
+
+// leanRune writes a code point as a Lean Char: a printable ASCII character as
+// itself, \n, \t, \\ and \' as they are, and any other with \u, which takes
+// exactly four hex digits. Above 0xFFFF there is no such escape, so the
+// character is made with Char.ofNat.
+func leanRune(r rune) string {
+	switch {
+	case r == '\n':
+		return `'\n'`
+	case r == '\t':
+		return `'\t'`
+	case r == '\\':
+		return `'\\'`
+	case r == '\'':
+		return `'\''`
+	case r >= 0x20 && r < 0x7F:
+		return "'" + string(r) + "'"
+	case r <= 0xFFFF:
+		return fmt.Sprintf(`'\u%04X'`, r)
+	}
+	return fmt.Sprintf("(Char.ofNat %d)", r)
 }
 
 // leanString writes a string as a Lean literal: the escapes Lean has, and \x for
@@ -384,12 +414,55 @@ func (e *exporter) translate(fn *ast.FuncStmt) (b *body, why string) {
 	}
 	t.ret = ret
 	t.b.ret = ret
+	if e.usesRune(fn) {
+		return nil, "it uses a Rune inside: " + reasonRune
+	}
 	term, err := t.block(fn.Body, "")
 	if err != nil {
 		return nil, err.reason
 	}
 	t.b.term = term
 	return t.b, ""
+}
+
+// usesRune reports whether any expression in a function, its contracts
+// included, has a Rune anywhere in its type: a Rune in a tuple a body binds
+// is as much a Rune as a parameter, and Lean would read it as something else.
+func (e *exporter) usesRune(fn *ast.FuncStmt) bool {
+	nodes := []ast.Node{fn}
+	for _, c := range fn.Requires {
+		nodes = append(nodes, c)
+	}
+	for _, c := range fn.Ensures {
+		nodes = append(nodes, c)
+	}
+	for _, root := range nodes {
+		for n := range ast.Preorder(root) {
+			if x, ok := n.(ast.Expr); ok && holdsRune(e.info.ExprTypes[x]) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// holdsRune reports whether a type has a Rune in it, at any depth.
+func holdsRune(t types.Type) bool {
+	switch tt := types.Peel(t).(type) {
+	case types.RuneType:
+		return true
+	case types.ListType:
+		return holdsRune(tt.Elem)
+	case types.MapType:
+		return holdsRune(tt.Val)
+	case types.TupleType:
+		return slices.ContainsFunc(tt.Elems, holdsRune)
+	case types.FuncType:
+		return holdsRune(tt.Return) || slices.ContainsFunc(tt.Params, holdsRune)
+	case types.SumType:
+		return slices.ContainsFunc(tt.Args, holdsRune)
+	}
+	return false
 }
 
 func indent(s string) string {
@@ -546,6 +619,8 @@ func (t *fnTranslator) expr(e ast.Expr, parent int) (term, typ string, err *unsu
 		return strconv.FormatInt(e.Value, 10), "", nil
 	case *ast.UIntLit:
 		return strconv.FormatUint(e.Value, 10), "", nil
+	case *ast.RuneLit:
+		return leanRune(e.Value), "Char", nil
 	case *ast.FloatLit:
 		s := strconv.FormatFloat(e.Value, 'f', -1, 64)
 		if !strings.Contains(s, ".") {
@@ -900,6 +975,9 @@ func isLeanLiteral(e ast.Expr) bool {
 	switch e := e.(type) {
 	case *ast.IntLit, *ast.UIntLit, *ast.BoolLit, *ast.StringLit:
 		return true
+	case *ast.RuneLit:
+		// Above 0xFFFF a Char is made with a function, which is no pattern.
+		return e.Value <= 0xFFFF
 	case *ast.UnaryExpr:
 		_, ok := e.Right.(*ast.IntLit)
 		return ok && e.Op == token.MINUS

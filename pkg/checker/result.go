@@ -401,6 +401,29 @@ func (c *Checker) parsedFrom(e *ast.CallExpr, args []ast.Expr, target types.Type
 	return c.optionType(target)
 }
 
+// takesArg reports a builtin's one argument that is of a type known not to be
+// want. An argument of no known type is checked when the program runs, and a
+// list whose elements are not known is taken for one of the right kind.
+func (c *Checker) takesArg(e *ast.CallExpr, args []ast.Expr, want types.Type, article string) {
+	if len(args) != 1 {
+		return
+	}
+	name := ast.ExprStringSpelled(e.Fn)
+	got := types.Unwrap(c.typeOf(args[0]))
+	if got == nil || types.IsAny(got) {
+		return
+	}
+	if wl, ok := want.(types.ListType); ok {
+		// A named Go slice is the list it is made of, as Equals reads it.
+		if gl, ok := types.Peel(got).(types.ListType); ok && (types.IsAny(gl.Elem) || wl.Elem.Equals(gl.Elem)) {
+			return
+		}
+	} else if want.Equals(got) {
+		return
+	}
+	c.addError(args[0].Pos(), "%s takes %s, but this is %s", name, article, c.typeName(got))
+}
+
 // reboundFrom is the type of toUInt and toInt: they take a number of one
 // integer type (from) and answer an Option of the other (to), since the value
 // may not fit. article is how the error names what they take.

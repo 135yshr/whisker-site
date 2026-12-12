@@ -12,6 +12,12 @@ func MatchRangeValue(v, low, high Value) bool {
 		hu, hok := high.(*UInt)
 		return lok && hok && vu.Val >= lu.Val && vu.Val <= hu.Val
 	}
+	// A Rune is held within Runes, by code point.
+	if vr, ok := v.(*Rune); ok {
+		lr, lok := low.(*Rune)
+		hr, hok := high.(*Rune)
+		return lok && hok && vr.Val >= lr.Val && vr.Val <= hr.Val
+	}
 	lo, ok := numericBound(low)
 	if !ok {
 		return false

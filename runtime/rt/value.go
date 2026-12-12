@@ -414,6 +414,9 @@ func ToJSON(v Value) string {
 		return fmt.Sprintf("%d", val.Val)
 	case *UInt:
 		return strconv.FormatUint(val.Val, 10)
+	case *Rune:
+		b, _ := json.Marshal(string(val.Val))
+		return string(b)
 	case *Float:
 		return fmt.Sprintf("%g", val.Val)
 	case *Bool:

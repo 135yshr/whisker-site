@@ -520,8 +520,10 @@ func removedNumericHint(name string) string {
 	switch name {
 	case "uint", "uint64", "uintptr":
 		return fmt.Sprintf("; %s is gone: a 64-bit unsigned integer is a UInt (an overflow is a defect), so write UInt", name)
-	case "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "byte", "rune":
+	case "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "byte":
 		return fmt.Sprintf("; %s is gone: every integer is an Int (64 bits, and an overflow is a defect), so write Int", name)
+	case "rune":
+		return "; rune is gone: a code point is a Rune, so write Rune, and intToRune(n) to turn an Int into one"
 	case "float32", "float64":
 		return fmt.Sprintf("; %s is gone: every floating-point number is a Float (64 bits), so write Float", name)
 	}
@@ -957,6 +959,9 @@ func (c *Checker) resolveTypeExpr(te ast.TypeExpr) types.Type {
 		case "uint":
 			c.noTypeArgs(t)
 			return types.UIntType{}
+		case "rune":
+			c.noTypeArgs(t)
+			return types.RuneType{}
 		case "string":
 			c.noTypeArgs(t)
 			return types.StringType{}
@@ -1432,6 +1437,8 @@ func (c *Checker) inferExprInner(expr ast.Expr) types.Type {
 		return types.IntType{}
 	case *ast.UIntLit:
 		return types.UIntType{}
+	case *ast.RuneLit:
+		return types.RuneType{}
 	case *ast.FloatLit:
 		return types.FloatType{}
 	case *ast.StringLit:
@@ -1525,10 +1532,16 @@ func (c *Checker) inferExprInner(expr ast.Expr) types.Type {
 			c.checkBuiltinArity(right, 1)
 		}
 		rightType := c.inferExpr(e.Right)
+		var goCall types.Type
 		if m, isMember := e.Right.(*ast.MemberExpr); isMember {
-			c.checkPipedGoCall(e, m)
+			// A pipe into a Go function is a call of it, so it has the type the
+			// call has: what Go answers, a Rune where Go gives a rune.
+			goCall = c.checkPipedGoCall(e, m)
 		}
 		c.noteBareCall(e.Right, rightType)
+		if goCall != nil {
+			return goCall
+		}
 		if ft, ok := rightType.(types.FuncType); ok {
 			if id, isIdent := e.Right.(*ast.Ident); isIdent && !c.reachesBuiltin(id.Name) && len(ft.Params) > 0 {
 				// A bare name piped into is called with the value on the left,
@@ -1629,7 +1642,7 @@ func (c *Checker) inferUnary(e *ast.UnaryExpr) types.Type {
 		if types.IsNumeric(types.Peel(operand)) {
 			return operand
 		}
-		c.addError(e.Token.Pos, "Cannot negate %s%s", operand, derefNote(operand))
+		c.addError(e.Token.Pos, "Cannot negate %s%s%s", operand, derefNote(operand), runeNote(types.Peel(operand), types.Peel(operand)))
 		return types.AnyType{}
 	case token.NOT:
 		// There is no truthiness: only a bool can be negated. An operand of
@@ -1710,7 +1723,7 @@ func (c *Checker) inferBinary(e *ast.BinaryExpr) types.Type {
 				}
 			}
 		}
-		c.addError(e.Token.Pos, "Cannot add %s and %s%s", left, right, derefNote(left, right))
+		c.addError(e.Token.Pos, "Cannot add %s and %s%s%s", left, right, derefNote(left, right), runeNote(uleft, uright))
 		return types.AnyType{}
 
 	case token.MINUS, token.STAR, token.SLASH:
@@ -1720,7 +1733,7 @@ func (c *Checker) inferBinary(e *ast.BinaryExpr) types.Type {
 			}
 		}
 		op := map[token.TokenType]string{token.MINUS: "subtract", token.STAR: "multiply", token.SLASH: "divide"}
-		c.addError(e.Token.Pos, "Cannot %s %s and %s%s", op[e.Op], left, right, derefNote(left, right))
+		c.addError(e.Token.Pos, "Cannot %s %s and %s%s%s", op[e.Op], left, right, derefNote(left, right), runeNote(uleft, uright))
 		return types.AnyType{}
 
 	case token.PERCENT:
@@ -1732,7 +1745,7 @@ func (c *Checker) inferBinary(e *ast.BinaryExpr) types.Type {
 				}
 			}
 		}
-		c.addError(e.Token.Pos, "Cannot modulo %s and %s%s", left, right, derefNote(left, right))
+		c.addError(e.Token.Pos, "Cannot modulo %s and %s%s%s", left, right, derefNote(left, right), runeNote(uleft, uright))
 		return types.AnyType{}
 
 	case token.EQ, token.NEQ:
@@ -1746,15 +1759,15 @@ func (c *Checker) inferBinary(e *ast.BinaryExpr) types.Type {
 		}
 		canCompare := (leftIsNewType && rightIsNewType) || uleft.Equals(uright) || nilFromGo(uleft, uright)
 		if !canCompare {
-			c.addError(e.Token.Pos, "Cannot compare %s and %s%s", left, right, derefNote(left, right))
+			c.addError(e.Token.Pos, "Cannot compare %s and %s%s%s", left, right, derefNote(left, right), runeNote(uleft, uright))
 		}
 		return types.BoolType{}
 
 	case token.LT, token.GT, token.LTE, token.GTE:
-		if uleft.Equals(uright) && types.IsNumeric(uleft) {
+		if uleft.Equals(uright) && (types.IsNumeric(uleft) || isRune(uleft)) {
 			return types.BoolType{}
 		}
-		c.addError(e.Token.Pos, "Cannot compare %s and %s%s", left, right, derefNote(left, right))
+		c.addError(e.Token.Pos, "Cannot compare %s and %s%s%s", left, right, derefNote(left, right), runeNote(uleft, uright))
 		return types.BoolType{}
 
 	case token.AND, token.OR:
@@ -1767,6 +1780,31 @@ func (c *Checker) inferBinary(e *ast.BinaryExpr) types.Type {
 	}
 
 	return types.AnyType{}
+}
+
+func isRune(t types.Type) bool {
+	_, ok := t.(types.RuneType)
+	return ok
+}
+
+// runeNote is what to write when a Rune meets an operator that is not its
+// own: a Rune is a code point, not a number and not text, and the builtins
+// that cross are named. Empty when neither operand is a Rune.
+func runeNote(left, right types.Type) string {
+	if !isRune(left) && !isRune(right) {
+		return ""
+	}
+	other := left
+	if isRune(left) {
+		other = right
+	}
+	switch other.(type) {
+	case types.StringType:
+		return "; a Rune is not text: write runesToString([c]) to make a String of it"
+	case types.IntType, types.UIntType:
+		return "; a Rune is not an Int: write runeToInt(c) to get its code point, or intToRune(n) to turn an Int into an Option[Rune]"
+	}
+	return "; a Rune is a code point, not a number: write runeToInt(c) to calculate with it, and intToRune(n) to turn the result back into an Option[Rune]"
 }
 
 // arithResult is the type of an arithmetic operator on operands that are the
@@ -1946,6 +1984,17 @@ func (c *Checker) inferCall(e *ast.CallExpr) types.Type {
 				return types.ListType{Elem: types.StringType{}}
 			case "toBytes":
 				return types.ListType{Elem: types.IntType{}}
+			case "toRunes":
+				c.takesArg(e, args, types.StringType{}, "a String")
+				return types.ListType{Elem: types.RuneType{}}
+			case "runeToInt":
+				c.takesArg(e, args, types.RuneType{}, "a Rune")
+				return types.IntType{}
+			case "intToRune":
+				return c.reboundFrom(e, args, types.IntType{}, types.RuneType{}, "an Int")
+			case "runesToString":
+				c.takesArg(e, args, types.ListType{Elem: types.RuneType{}}, "a List[Rune]")
+				return types.StringType{}
 			case "join", "slice":
 				return types.StringType{}
 			case "upper", "lower", "trim", "replace", "pad":

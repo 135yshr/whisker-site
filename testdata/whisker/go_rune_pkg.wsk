@@ -1,0 +1,45 @@
+// A rune crosses from a Go package of the program's own as a Rune, wherever it
+// sits: a result, a pipe, a method value, a map, a named type with methods.
+import go "github.com/135yshr/whisker/testdata/gopkg/runepkg"
+import go "strings"
+import go "unicode"
+
+// A pipe into a Go function is a call of it.
+print('y' |> runepkg.echo)
+x := 'q' |> runepkg.echo
+print(x == 'q')
+
+// A held method called as a value.
+rd := strings.newReader("é")
+read := rd.readRune
+match read() {
+  Ok((c, n)) => print(c == 'é', n)
+  Err(e) => print(e)
+}
+
+// A map of runes is a Dict of Runes.
+m := runepkg.runeMap()
+print(m["a"] == 'A')
+print(runepkg.takeMap(m))
+
+// A named type over rune keeps its methods.
+print(runepkg.Letter('b').name())
+print(runepkg.makeLetter().name())
+
+// A rune that is no code point is carried as Go carries it.
+n := runepkg.neg()
+print(runeToInt(n))
+print(runeToInt(n) == -1)
+print(runesToString(['a', n]))
+
+// A named Go slice of runes is a List of Runes, and a named Go rune is
+// matched as a Rune.
+print(runesToString(runepkg.makeLetters()))
+match runepkg.makeLetter() {
+  'A'..'Z' => print("upper")
+  _ => print("other")
+}
+
+// A held method that takes a rune takes a Rune.
+upper := unicode.turkishCase.toUpper
+print(upper('i') == 'İ')

@@ -6,6 +6,8 @@ import (
 	"math/big"
 	"strconv"
 	"strings"
+
+	"github.com/135yshr/whisker/pkg/token"
 )
 
 // sexp is an S-expression of the solver's answer: an atom, or a list of them.
@@ -130,9 +132,27 @@ func formatModel(params []Param, model map[string]sexp) string {
 // 64-bit number written as a UInt wherever it is, in a tuple, a list, a dict,
 // a struct or a variant too. A string that is not valid UTF-8 cannot be written
 // in Whisker, which has no escape for a byte: it is a placeholder literal, and
-// raw says which bytes each placeholder stands for (see sourceOut).
-func modelArgs(params []Param, model map[string]sexp) (args []string, raw map[string]string) {
-	src := &sourceOut{}
+// raw says which bytes each placeholder stands for (see sourceOut). A Rune that
+// is no code point is a placeholder too, and runes says which Rune each stands
+// for.
+func modelArgs(params []Param, model map[string]sexp) (args []string, raw map[string]string, runes map[rune]rune) {
+	// A placeholder must be no code point of the model's, or the run could
+	// not tell the two apart. Which code points the model's Runes are is known
+	// once the arguments are written, so they are written a second time with
+	// placeholders that are none of them. Only a model with a Rune at every
+	// code point of plane 16 leaves none: its placeholder is then written
+	// twice, and the run refuses the call (see compiler.RunCall), so the
+	// counterexample is unconfirmed, never wrong.
+	args, raw, runes, seen := modelArgsOnce(params, model, nil)
+	if len(runes) == 0 || len(seen) == 0 {
+		return args, raw, runes
+	}
+	args, raw, runes, _ = modelArgsOnce(params, model, seen)
+	return args, raw, runes
+}
+
+func modelArgsOnce(params []Param, model map[string]sexp, taken map[rune]bool) (args []string, raw map[string]string, runes map[rune]rune, seen map[rune]bool) {
+	src := &sourceOut{taken: taken}
 	for i := 0; i < len(params); {
 		p := params[i]
 		if p.Path == nil {
@@ -147,7 +167,7 @@ func modelArgs(params []Param, model map[string]sexp) (args []string, raw map[st
 		args = append(args, tuple(params[i:j], 0, model, src))
 		i = j
 	}
-	return args, src.raw
+	return args, src.raw, src.runes, src.seen
 }
 
 // valueOf is the value the model gives a parameter. z3 leaves out a value that
@@ -245,6 +265,24 @@ func write(v sexp, p Param, src *sourceOut) string {
 	lit := v.atom
 	if lit == "true" || lit == "false" {
 		return lit
+	}
+	if p.Rune {
+		// A code point is written as a rune literal, which is also how a
+		// program says it, so it serves as source as well.
+		n := number(lit, p).Int64()
+		if !token.ValidRune(n) {
+			// A rune from Go need not be a code point, and no literal
+			// writes one: it is shown as the number it is (runeToInt), and
+			// as source it is a placeholder a run puts the Rune in place of.
+			if src != nil {
+				return src.runeSource(rune(n))
+			}
+			return strconv.FormatInt(n, 10)
+		}
+		if src != nil {
+			src.sawRune(rune(n))
+		}
+		return token.QuoteRune(rune(n))
 	}
 	if src != nil && p.Bits == 64 && !p.Signed {
 		return number(lit, p).String() + "u"

@@ -17,6 +17,7 @@ import (
 
 	"github.com/135yshr/whisker/pkg/ast"
 	"github.com/135yshr/whisker/pkg/goreader"
+	"github.com/135yshr/whisker/pkg/token"
 )
 
 // RunCallTimeout is how long a run of RunCall may take.
@@ -46,7 +47,11 @@ const RunCallTimeout = 30 * time.Second
 // before it is made into Go, so a literal of the program's own that reads the
 // same is left as it is. A placeholder that is not in the call exactly once is
 // an error.
-func (c *Compiler) RunCall(srcPath, fn string, args []string, raw map[string]string) (string, error) {
+//
+// A Rune that is no code point has no literal either: it is written as a
+// placeholder rune literal, and runes maps each placeholder to the Rune it
+// stands for, put in the literal's place in the same way.
+func (c *Compiler) RunCall(srcPath, fn string, args []string, raw map[string]string, runes map[rune]rune) (string, error) {
 	source, err := os.ReadFile(srcPath)
 	if err != nil {
 		return "", &ReadError{Path: srcPath, Err: err}
@@ -70,7 +75,7 @@ func (c *Compiler) RunCall(srcPath, fn string, args []string, raw map[string]str
 	if err != nil {
 		return "", err
 	}
-	err = putRawBytes(call.Stmts, raw)
+	err = putRawBytes(call.Stmts, raw, runes)
 	if err != nil {
 		return "", err
 	}
@@ -192,7 +197,7 @@ func declarationsOf(prog *ast.Program) []ast.Stmt {
 // a match among them, is not plain, whatever it holds.
 func plainValue(e ast.Expr) bool {
 	switch e := e.(type) {
-	case *ast.IntLit, *ast.UIntLit, *ast.FloatLit, *ast.StringLit, *ast.BoolLit, *ast.UnitLit, *ast.Ident:
+	case *ast.IntLit, *ast.UIntLit, *ast.RuneLit, *ast.FloatLit, *ast.StringLit, *ast.BoolLit, *ast.UnitLit, *ast.Ident:
 		return true
 	case *ast.UnaryExpr:
 		return plainValue(e.Right)
@@ -228,13 +233,15 @@ func allPlain(es []ast.Expr) bool {
 }
 
 // putRawBytes puts, in each string literal of stmts that is a placeholder of
-// raw, the bytes it stands for (see RunCall). Each placeholder must be there
-// exactly once.
-func putRawBytes(stmts []ast.Stmt, raw map[string]string) error {
-	if len(raw) == 0 {
+// raw, the bytes it stands for, and in each rune literal that is a placeholder
+// of runes, the Rune it stands for (see RunCall). Each placeholder must be
+// there exactly once.
+func putRawBytes(stmts []ast.Stmt, raw map[string]string, runes map[rune]rune) error {
+	if len(raw) == 0 && len(runes) == 0 {
 		return nil
 	}
 	found := map[string]int{}
+	foundRunes := map[rune]int{}
 	seen := map[uintptr]bool{}
 	var walk func(v reflect.Value)
 	walk = func(v reflect.Value) {
@@ -251,6 +258,13 @@ func putRawBytes(stmts []ast.Stmt, raw map[string]string) error {
 			if lit, ok := v.Interface().(*ast.StringLit); ok {
 				if value, ok := raw[lit.Value]; ok {
 					found[lit.Value]++
+					lit.Value = value
+				}
+				return
+			}
+			if lit, ok := v.Interface().(*ast.RuneLit); ok {
+				if value, ok := runes[lit.Value]; ok {
+					foundRunes[lit.Value]++
 					lit.Value = value
 				}
 				return
@@ -272,6 +286,11 @@ func putRawBytes(stmts []ast.Stmt, raw map[string]string) error {
 	for placeholder := range raw {
 		if found[placeholder] != 1 {
 			return fmt.Errorf("error: Cannot put the bytes of an argument in the program built to run it: %s is not in the call once", strconv.Quote(placeholder))
+		}
+	}
+	for placeholder := range runes {
+		if foundRunes[placeholder] != 1 {
+			return fmt.Errorf("error: Cannot put a Rune of an argument in the program built to run it: %s is not in the call once", token.QuoteRune(placeholder))
 		}
 	}
 	return nil

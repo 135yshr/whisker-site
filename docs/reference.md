@@ -50,6 +50,7 @@ Bound before the program starts, and bindable again.
 |------|---------|---------|
 | `Int` | 64-bit signed integer | `x Int := 42` |
 | `UInt` | 64-bit unsigned integer, written with a `u` after the digits; never mixed with `Int` or `Float` | `mask UInt := 1024u` |
+| `Rune` | A Unicode code point, written between single quotes; never a surrogate when made here (a Go `rune` is carried as it is), and not an integer | `c Rune := 'a'` |
 | `Float` | 64-bit floating point, the only floating-point type | `pi Float := 3.14` |
 | `String` | UTF-8 string | `name String := "Hoge"` |
 | `Bool` | Boolean | `ok Bool := true` |
@@ -98,7 +99,7 @@ print(x + 1)            // ends here: Integer overflow, status 3
 An integer is 64 bits and does not wrap around: a result that does not fit in
 an `Int` is a defect, like division by zero, and ends the program with status
 3. A literal that does not fit an `Int` is a compile error. There are no
-`int8`, `uint8`, `byte`, `rune`, `float32` or the like: writing one says to
+`int8`, `uint8`, `byte`, `float32` or the like: writing one says to
 write `Int` (or `Float`).
 
 ### Unsigned integers
@@ -115,6 +116,25 @@ suffix `u`. It is not an `Int` and is not a `Float`, and the three are never mix
 compile error too, since there is no negative `UInt`; use an `Int`. `+` `-` `*`
 `/` `%` and the comparisons work on `UInt`; a result outside the range is a
 defect, as an `Int` that overflows is, and division by zero is one as well.
+
+### Runes
+
+```whisker
+c := 'a'
+print(c, c < 'b', toString(c))        // a true a
+print(runeToInt(c), intToRune(98))    // 97 Some(b)
+print(toRunes("hé"), runesToString(['o', 'k']))   // [h, é] ok
+```
+
+A `Rune` is one Unicode code point, `0` to `0x10FFFF` and never a surrogate when
+made here (a Go `rune` that is not a code point is carried as it is, and is
+`U+FFFD` as text), written between single quotes: `'a'`, `'あ'`, `'\n'`, `'\t'`, `'\r'`, `'\\'`,
+`'\''` and `'\u{3042}'`. It is not an `Int`: there is no arithmetic on it, and
+`+` joins it to neither a `String` nor an `Int`. Two `Rune`s compare with `==`
+`!=` `<` `<=` `>` `>=`, and a `match` takes a literal or a range
+(`'a'..'z'`) that is a `Rune` too, not an `Int`. `toRunes(s)` gives the code points of a `String`,
+`runesToString(cs)` joins them, `runeToInt(c)` is the code point as an `Int`, and
+`intToRune(n)` is an `Option[Rune]`: `None` when `n` is not a code point.
 
 ### Conversions
 
@@ -537,7 +557,8 @@ import go yml "gopkg.in/yaml.v3"  // renamed
 The compiler reads the types of the Go packages a program imports, and checks a
 call against them: how many arguments, of which types, and what comes back has the
 type Go gives it. A Go `uint`, `uint64` or `uintptr` is a `UInt` (a parameter takes a `UInt` and nothing else:
-`strconv.formatUint(5u, 10)`). A field of a Go struct is read with a dot,
+`strconv.formatUint(5u, 10)`). Go's `rune` is a `Rune`, not an `Int`:
+`unicode.isUpper('A')`, and `runeToInt(c)` for the number. A field of a Go struct is read with a dot,
 `parsed.host`; `parsed["host"]` is a compile error, and `whisker fmt` rewrites
 it. See [Go packages](spec.md#importing-a-go-package).
 

@@ -22,6 +22,8 @@ func TestWhiskerGoldensPrintTheSameUnderTheInterpreter(t *testing.T) {
 	for _, name := range []string{
 		// toBytes gives the bytes of a String.
 		"to_bytes",
+		// A Rune is a code point of a type of its own.
+		"rune",
 		// A failure is a value of a type the program names, and ? takes the
 		// forms the function around it allows.
 		"error_types",

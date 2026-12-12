@@ -1,0 +1,37 @@
+// Go's rune is a Rune here: a typed int32 stays an Int.
+import go "unicode"
+import go utf8 "unicode/utf8"
+import go "strconv"
+
+// A Rune goes where Go wants a rune, and what Go answers is a Rune.
+print(unicode.toUpper('a'))
+print(unicode.isUpper('a'))
+print(unicode.isLetter('字'))
+print(utf8.runeLen('字'))
+
+// A rune next to an int, in a pair.
+print(utf8.decodeRuneInString("字x"))
+(c, size) := utf8.decodeRuneInString("é!")
+print(c == 'é')
+print(size + 1)
+
+// An untyped rune constant is a Rune.
+print(utf8.runeError)
+print(utf8.maxRune == '\u{10ffff}')
+
+// An Int becomes a Rune by intToRune, and back by runeToInt.
+match intToRune(74) {
+  Some(r) => print(unicode.toLower(r))
+  None => print("no")
+}
+print(runeToInt(unicode.toUpper('z')))
+
+// A rune inside a Result.
+match strconv.unquoteChar("\\u00e9x", 34) {
+  Ok((r, multibyte, tail)) => print(r, multibyte, tail)
+  Err(e) => print(e)
+}
+
+// A rune that is no code point is carried as it is.
+print(runeToInt(unicode.upperLower))
+print(runeToInt(unicode.caseRanges[1].delta[0]) == -32)
