@@ -92,6 +92,15 @@ func TestShowValueQuotesARune(t *testing.T) {
 	}
 }
 
+// A list in a structured error prints as it does, except that a Rune that is
+// no code point, which has no text, is its number at any depth.
+func TestShowValueWritesAListsRuneThatIsNoCodePointAsANumber(t *testing.T) {
+	v := NewList(NewRune('a'), NewRune(-1), NewList(NewRune(0xD800)), NewString("s"))
+	if got := showValue(v); got != "[a, -1, [55296], s]" {
+		t.Errorf("showValue = %s", got)
+	}
+}
+
 func TestToRunes(t *testing.T) {
 	got := ToRunes(NewString("aあ😀")).(*List)
 	if len(got.Items) != 3 || got.Items[1].(*Rune).Val != 'あ' || got.Items[2].(*Rune).Val != 0x1F600 {

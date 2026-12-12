@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // MatchRange checks if a value is within an integer range [low, high].
@@ -153,8 +154,32 @@ func showValue(v Value) string {
 			return displayName(v.TypeName) + "(" + strings.Join(parts, ", ") + ")"
 		}
 		return displayName(v.TypeName) + "{" + strings.Join(parts, ", ") + "}"
+	case *List:
+		return showList(v)
 	}
 	return v.String()
+}
+
+// showList is a list in a structured error: written as it prints, except that
+// a Rune that is no code point, which has no text, is the number it is, at any
+// depth.
+func showList(l *List) string {
+	parts := make([]string, len(l.Items))
+	for i, item := range l.Items {
+		switch x := item.(type) {
+		case *Rune:
+			if !utf8.ValidRune(x.Val) {
+				parts[i] = strconv.Itoa(int(x.Val))
+			} else {
+				parts[i] = x.String()
+			}
+		case *List:
+			parts[i] = showList(x)
+		default:
+			parts[i] = item.String()
+		}
+	}
+	return "[" + strings.Join(parts, ", ") + "]"
 }
 
 // NoArm is what a match does when no arm matched. The checker makes every match

@@ -615,11 +615,13 @@ A property test or a fuzz test may take a `Rune`. The generated values are
 code points, never a surrogate (that is the generator's choice, not a limit of
 the type), with `0`, `'a'`, `0x7F`, `0x80`, `0xD7FF`,
 `0xE000`, `0xFFFF`, `0x10000` and `0x10FFFF` first, and a failing one is shrunk
-toward `'a'`. A failure report shows a `Rune` as it prints, and one that cannot
-be seen (a space, `0`, a control character) as its literal, `c = '\u{0}'`,
-in a list too (`cs = [a, '\u{0}']`). A `Rune` from Go that is no code point
-has no literal: where a value is shown as a program writes it, in a failure
-report or a structured error, it is the number `runeToInt` gives, such as `-1`.
+toward `'a'`. A property test's failure report shows a `Rune` as it prints,
+and one that cannot be seen (a space, `0`, a control character) as its literal,
+`c = '\u{0}'`, in a list too (`cs = [a, '\u{0}']`). A fuzz test's report gives
+each input as the fuzzer had it, a `Rune` as its code point: `c=U+0000`. A
+`Rune` from Go that is no code point has no literal: in a property test's
+failure report and in a structured error, in a list too, it is the number
+`runeToInt` gives, such as `-1`.
 `whisker fmt` writes a rune as itself when it is printable, and otherwise as
 `\n`, `\t`, `\r`, `\\`, `\'` or `\u{...}`.
 
