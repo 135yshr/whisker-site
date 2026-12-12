@@ -109,3 +109,40 @@ func TestFormatWhiskerParamsStopAtTheResultType(t *testing.T) {
 		})
 	}
 }
+
+// A variant's `=` gives the value it stands for and binds nothing, so `fmt`
+// leaves it as written; a binding after the type is still rewritten.
+func TestFormatWhiskerLeavesVariantValuesAlone(t *testing.T) {
+	for name, tc := range map[string]struct{ in, want string }{
+		"one line": {
+			"type Level struct { Low = 16, High = -9 }\n",
+			"type Level struct { Low = 16, High = -9 }\n",
+		},
+		"one per line": {
+			"type Level struct {\n  Debug = 0\n  Info\n  Warn = 10\n  Error\n}\n",
+			"type Level struct {\n  Debug = 0\n  Info\n  Warn = 10\n  Error\n}\n",
+		},
+		"strings": {
+			"type Color struct {\n  Red = \"red\"\n  Green = \"green\"\n}\n",
+			"type Color struct {\n  Red = \"red\"\n  Green = \"green\"\n}\n",
+		},
+		"generic, brace on the next line": {
+			"type Box[T] struct\n{\n  Small = 1\n}\n",
+			"type Box[T] struct\n{\n  Small = 1\n}\n",
+		},
+		"a binding after the type": {
+			"type Level struct {\n  Low = 1\n}\nx = 1\nfn f() Int {\n  y = 2\n  y\n}\n",
+			"type Level struct {\n  Low = 1\n}\nx := 1\nfn f() Int {\n  y := 2\n  y\n}\n",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := plain(tc.in, "t.wsk")
+			if got != tc.want {
+				t.Errorf("formatted\n%q\nwant\n%q", got, tc.want)
+			}
+			if again := plain(got, "t.wsk"); again != got {
+				t.Errorf("not idempotent: %q then %q", got, again)
+			}
+		})
+	}
+}

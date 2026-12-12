@@ -39,6 +39,10 @@ func rewriteBindings(in []token.Token) []token.Token {
 	// depth records how many brackets are open where the arm's body begins.
 	var arms []int
 	depth := 0
+	// The braces of a type body, `type Level struct { Debug = 0 }`, hold
+	// variants, and a variant's `=` gives the value it stands for: it binds
+	// nothing. typeBody is the depth inside those braces, or -1 outside them.
+	typeBody := -1
 	endArms := func() {
 		for len(arms) > 0 && depth <= arms[len(arms)-1] {
 			arms = arms[:len(arms)-1]
@@ -56,6 +60,9 @@ func rewriteBindings(in []token.Token) []token.Token {
 				endArms()
 			}
 		case token.RBRACE, token.RPAREN, token.RBRACKET:
+			if tok.Type == token.RBRACE && depth == typeBody {
+				typeBody = -1
+			}
 			depth--
 			for len(arms) > 0 && depth < arms[len(arms)-1] {
 				arms = arms[:len(arms)-1]
@@ -81,6 +88,9 @@ func rewriteBindings(in []token.Token) []token.Token {
 			}
 		case token.LBRACE:
 			depth++
+			if typeBody < 0 && opensTypeBody(toks, i) {
+				typeBody = depth
+			}
 			scope := map[string]bool{}
 			for _, n := range pending {
 				scope[n] = true
@@ -110,7 +120,7 @@ func rewriteBindings(in []token.Token) []token.Token {
 				}
 			}
 		case token.IDENT:
-			if prev == token.NEWLINE || prev == token.LBRACE || prev == token.RBRACE {
+			if depth != typeBody && (prev == token.NEWLINE || prev == token.LBRACE || prev == token.RBRACE) {
 				if j := bindingEnd(toks, i+1); j >= 0 {
 					switch toks[j].Type {
 					case token.DEFINE:
@@ -128,6 +138,25 @@ func rewriteBindings(in []token.Token) []token.Token {
 		prev = tok.Type
 	}
 	return out
+}
+
+// opensTypeBody reports whether the brace at toks[i] opens the body of a type
+// declaration: `type Name struct {`, `type Name[T] struct {`, with line breaks
+// before the brace allowed, as the parser allows them.
+func opensTypeBody(toks []token.Token, i int) bool {
+	k := i - 1
+	for k >= 0 && (toks[k].Type == token.NEWLINE || toks[k].Type == token.COMMENT) {
+		k--
+	}
+	if k < 0 || toks[k].Type != token.IDENT || toks[k].Literal != "struct" {
+		return false
+	}
+	for k--; k >= 0 && toks[k].Type != token.NEWLINE; k-- {
+		if toks[k].Type == token.TYPE {
+			return true
+		}
+	}
+	return false
 }
 
 // bindingEnd answers the index of the `=` or `:=` that ends the head of a
